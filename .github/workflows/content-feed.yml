@@ -1,0 +1,54 @@
+name: Weekly content feed
+# Drafts new puzzles per region into the review queue and schedules daily
+# puzzles four weeks ahead. Drafts go live only when an admin approves them.
+# Set-up: docs/BACKEND.md
+on:
+  schedule:
+    - cron: '0 20 * * 0' # Sunday 20:00 UTC: Monday morning in Sydney
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Region to draft for (blank for all)
+        type: choice
+        options: ['', IN, AU, US, GB, GLOBAL]
+      count:
+        description: Drafts per region (1 to 20)
+        default: '6'
+
+permissions:
+  contents: read
+
+concurrency: content-feed
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      FEED_MODEL: ${{ vars.FEED_MODEL }}
+      REGION: ${{ inputs.region }}
+      COUNT: ${{ inputs.count || '6' }}
+    steps:
+      - name: Check set-up
+        id: setup
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Supabase isn't connected yet, so there is nothing to feed. See docs/BACKEND.md."
+          fi
+      - if: steps.setup.outputs.ready
+        uses: actions/checkout@v4
+      - if: steps.setup.outputs.ready
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.setup.outputs.ready
+        run: npm ci
+      - if: steps.setup.outputs.ready
+        name: Draft and schedule
+        run: npm run feed -- --count "$COUNT" ${REGION:+--region "$REGION"}

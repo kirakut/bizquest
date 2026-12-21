@@ -49,7 +49,7 @@ export default function LeaderboardScreen() {
         })}
         {rows.length === 0 ? <Body muted>No scores yet.</Body> : null}
       </Card>
-      <Body muted>Players are ranked by their home country. Weekly and monthly boards come with the cloud version.</Body>
+      <Body muted>Players are ranked by their home country. Weekly and monthly boards are coming.</Body>
     </Screen>
   );
 }

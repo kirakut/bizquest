@@ -27,39 +27,68 @@ end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 
-insert into public.game_results (user_id, game_type, puzzle_id, mode, day_key, region, won, guesses, hints_used, points, duration_ms)
-values ('00000000-0000-0000-0000-00000000000a', 'bizword', 'bw-g-001', 'daily', '2027-01-04', 'US', true, 2, 12, 55, 30000);
-
-do $$ begin
-  -- Region stamped from profile, not from the client ('US' was sent).
-  assert (select region from public.game_results limit 1) = 'IN', 'region stamped from profile';
-  -- Only her own profile is visible (so nobody can read other people's phone numbers).
-  assert (select count(*) from public.profiles) = 1, 'sees only own profile';
-  -- Leaderboard shows both players, without private fields.
-  assert (select count(*) from public.get_leaderboard(null, 50, null)) = 2, 'global leaderboard';
-  assert (select count(*) from public.get_leaderboard(array['IN','AU'], 50, null)) = 2, 'APAC leaderboard';
-  assert (select points from public.get_leaderboard(array['IN'], 50, null) limit 1) = 55, 'country leaderboard';
-  assert (select count(*) from public.get_leaderboard(array['GB'], 50, null)) = 0, 'empty country leaderboard';
-end $$;
-
--- Second daily result for the same day is refused.
-do $$ begin
+-- Asha plays today's daily. The database picks it, checks it and scores it.
+do $$ declare
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  p public.puzzles := public.get_daily('country:IN', today);
+  r public.game_results;
+begin
+  assert p.id = (public.get_daily('country:IN', today)).id, 'same daily all day';
+  r := public.submit_result(p.id, 'daily', array[p.payload ->> 'answer'], 2, 30000, today);
+  assert r.won and r.region = 'IN', 'won, region stamped from profile';
+  assert r.points = 60 * (case p.difficulty when 'easy' then 1 when 'medium' then 1.5 else 2 end) + 10 - 6, 'server-side points';
+  perform set_config('test.points', r.points::text, false);
   begin
-    insert into public.game_results (user_id, game_type, puzzle_id, mode, day_key, region, won, guesses, hints_used, points, duration_ms)
-    values ('00000000-0000-0000-0000-00000000000a', 'bizword', 'bw-g-001', 'daily', '2027-01-04', 'IN', true, 1, 0, 70, 1000);
+    perform public.submit_result(p.id, 'daily', array[p.payload ->> 'answer'], 0, 1000, today);
     raise exception 'duplicate daily accepted';
   exception when unique_violation then null;
   end;
 end $$;
 
--- Cannot post a score as someone else.
 do $$ begin
-  begin
-    insert into public.game_results (user_id, game_type, puzzle_id, mode, region, won, guesses, hints_used, points, duration_ms)
-    values ('00000000-0000-0000-0000-00000000000b', 'bizword', 'bw-g-002', 'practice', 'AU', true, 1, 0, 70, 1000);
-    raise exception 'wrote a score for another user';
-  exception when insufficient_privilege then null;
-  end;
+  -- Only her own profile is visible (so nobody can read other people's phone numbers).
+  assert (select count(*) from public.profiles) = 1, 'sees only own profile';
+  -- Leaderboard shows both players, without private fields.
+  assert (select count(*) from public.get_leaderboard(null, 50, null)) = 2, 'global leaderboard';
+  assert (select count(*) from public.get_leaderboard(array['IN','AU'], 50, null)) = 2, 'APAC leaderboard';
+  assert (select points from public.get_leaderboard(array['IN'], 50, null) limit 1) = current_setting('test.points')::int, 'country leaderboard';
+  assert (select count(*) from public.get_leaderboard(array['GB'], 50, null)) = 0, 'empty country leaderboard';
+end $$;
+
+-- Things a modified app might try. Each one must be refused.
+do $$ declare
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  attempt text;
+begin
+  foreach attempt in array array[
+    -- write a score directly
+    $q$insert into public.game_results (user_id, game_type, puzzle_id, mode, region, won, guesses, hints_used, points, duration_ms)
+       values ('00000000-0000-0000-0000-00000000000a', 'bizword', 'bw-g-002', 'practice', 'IN', true, 1, 0, 500, 1)$q$,
+    -- stop early and claim a finished round
+    $q$select public.submit_result('bw-g-002', 'practice', array['MARGIN'], 0, 1000)$q$,
+    -- guess the same word twice, use the wrong length, skip hints with a negative number
+    $q$select public.submit_result('bw-g-002', 'practice', array['MARGIN', 'MARGIN', 'PROFIT'], 0, 1000)$q$,
+    $q$select public.submit_result('bw-g-002', 'practice', array['ASSET', 'PROFIT'], 0, 1000)$q$,
+    $q$select public.submit_result('bw-g-002', 'practice', array['PROFIT'], -5, 1000)$q$,
+    -- peek at tomorrow, the schedule, drafts or matches
+    format($q$select public.get_daily('country:IN', %L)$q$, today + 1),
+    $q$select public.schedule_dailies(7)$q$,
+    $q$select public.fill_daily('world', '2030-01-01', 'bizword')$q$,
+    $q$select * from public.matches$q$,
+    $q$select * from public.admins$q$,
+    -- add content or approve it
+    $q$insert into public.puzzles (id, game_type, regions, sector, difficulty, fact, payload)
+       values ('x', 'bizword', array['IN'], 'General', 'easy', 'f', '{"answer":"HACKS","hints":["h"]}')$q$,
+    $q$select public.review_candidate(gen_random_uuid(), true)$q$
+  ] loop
+    begin
+      execute attempt;
+    exception when others then continue;
+    end;
+    raise exception 'ACCEPTED: %', attempt;
+  end loop;
+  assert (select count(*) from public.daily_puzzles) = 0, 'schedule is hidden from players';
+  assert (select count(*) from public.puzzle_candidates) = 0, 'drafts are hidden from players';
 end $$;
 
 -- Cannot give herself premium.
@@ -79,5 +108,47 @@ do $$ begin
   assert (select region from public.profiles where username = 'asha_in') = 'GB', 'own region updated';
   assert (select region from public.profiles where username = 'ben_au') = 'AU', 'other profile untouched';
 end $$;
+
+-- Review queue: the feed (secret key) drafts, an admin approves, players then see it.
+set role service_role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into public.puzzle_candidates (regions, category, sector, difficulty, fact, payload) values
+  (array['AU'], 'companies', 'Retail', 'easy', 'A test fact.', '{"answer":"TESTCO","hints":["A test"]}'),
+  (array['AU'], 'companies', 'Retail', 'easy', 'Gives it away.', '{"answer":"LEAKY","hints":["It is leaky"]}'),
+  (array['AU'], 'companies', 'Retail', 'easy', 'Already live.', '{"answer":"PROFIT","hints":["Bottom line"]}');
+select public.schedule_dailies(14);
+reset role;
+do $$ begin
+  assert (select count(*) from public.daily_puzzles where day >= (now() at time zone 'UTC')::date) >= 14 * 12, 'two weeks for all 12 scopes';
+  assert not exists (select 1 from public.daily_puzzles group by scope, puzzle_id having count(*) > 1), 'no repeats while fresh puzzles remain';
+  assert not exists (select 1 from public.daily_puzzles d join public.puzzles p on p.id = d.puzzle_id join public.scopes s on s.key = d.scope
+                     where not (p.regions @> array['GLOBAL'] or p.regions && s.countries)), 'dailies match their region';
+end $$;
+insert into public.admins (user_id) values ('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+do $$ declare
+  ok uuid; leaky uuid; dup uuid; live text; bad uuid;
+begin
+  select id into ok from public.puzzle_candidates where payload ->> 'answer' = 'TESTCO';
+  select id into leaky from public.puzzle_candidates where payload ->> 'answer' = 'LEAKY';
+  select id into dup from public.puzzle_candidates where payload ->> 'answer' = 'PROFIT';
+  live := public.review_candidate(ok, true);
+  assert (select active from public.puzzles where id = live), 'approved draft is live';
+  foreach bad in array array[ok, leaky, dup] loop
+    begin
+      perform public.review_candidate(bad, true);
+    exception when others then continue;
+    end;
+    raise exception 'approved a bad or already reviewed draft';
+  end loop;
+  assert public.review_candidate(leaky, false) is null, 'rejecting works';
+  -- Retiring a puzzle clears it from future days.
+  update public.puzzles set active = false where id = (select puzzle_id from public.daily_puzzles order by day desc limit 1);
+  assert not exists (select 1 from public.daily_puzzles d join public.puzzles p on p.id = d.puzzle_id
+                     where not p.active and d.day > current_date + 2), 'retired puzzle unscheduled';
+  assert public.schedule_dailies(14) > 0, 'admin refills the gap';
+end $$;
+reset role;
 
 select 'ALL SCHEMA CHECKS PASSED' as result;

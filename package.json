@@ -9,9 +9,18 @@
   "scripts": {
     "mobile": "npm --workspace apps/mobile run start",
     "mobile:tunnel": "npm --workspace apps/mobile run start:tunnel",
-    "test": "npm --workspace packages/game-engine run test",
+    "test": "npm --workspace packages/game-engine run test && npm --workspace packages/content-feed run test",
     "typecheck": "npm --workspaces --if-present run typecheck",
     "validate-content": "npm --workspace packages/game-engine run validate-content",
-    "export-seed": "npm --workspace packages/game-engine run export-seed"
+    "export-seed": "npm --workspace packages/game-engine run export-seed",
+    "admin": "npm --workspace apps/admin run start",
+    "feed": "npm --workspace packages/content-feed run feed --",
+    "test:cloud": "npm --workspace apps/mobile run test:cloud",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop"
+  },
+  "devDependencies": {
+    "supabase": "^3.7.0"
   }
 }

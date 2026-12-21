@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
-  BIZWORD_PUZZLES,
   CATEGORIES,
   SECTORS,
   countMatching,
@@ -14,6 +13,7 @@ import {
 import { DIFFICULTY_LABEL, WORD_LENGTHS } from '../config/labels';
 import { colors, radius, space } from '../config/theme';
 import { GAME_CATALOG } from '../games/catalog';
+import { usePuzzles } from '../state/content';
 import { Body, Chip } from './ui';
 
 /** "Puzzles from: Australia  Change" row. Opens the region of interest picker. */
@@ -52,9 +52,10 @@ export function GamePicker({ value, onChange, onUnavailable }: { value: string; 
 
 /** Topic (category), sector, word length and difficulty chips, with how many puzzles match. */
 export function PuzzleFilters({ scope, filter, onChange }: { scope: Scope; filter: PuzzleFilter; onChange: (f: PuzzleFilter) => void }) {
-  const count = countMatching(BIZWORD_PUZZLES, scope, filter);
+  const puzzles = usePuzzles();
+  const count = countMatching(puzzles, scope, filter);
   // Only offer sectors that have puzzles for the chosen topic and region.
-  const sectors = SECTORS.filter((sec) => countMatching(BIZWORD_PUZZLES, scope, { category: filter.category, sector: sec }) > 0);
+  const sectors = SECTORS.filter((sec) => countMatching(puzzles, scope, { category: filter.category, sector: sec }) > 0);
   return (
     <View style={{ gap: space(3) }}>
       <View style={{ gap: space(2) }}>

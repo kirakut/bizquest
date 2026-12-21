@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Loading } from '../components/ui';
 import { colors } from '../config/theme';
+import { ContentProvider } from '../state/content';
 import { PrefsProvider } from '../state/prefs';
 import { SessionProvider, useSession } from '../state/session';
 
@@ -25,6 +26,7 @@ function RootNavigator() {
         <Stack.Screen name="play/practice" options={{ title: 'Choose your game' }} />
         <Stack.Screen name="region" options={{ title: 'Region of interest' }} />
         <Stack.Screen name="duel" options={{ title: 'Duel' }} />
+        <Stack.Screen name="duel-online" options={{ title: 'Online duel' }} />
         <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       </Stack.Protected>
@@ -40,7 +42,9 @@ export default function RootLayout() {
     <SessionProvider>
       <StatusBar style="light" />
       <PrefsProvider>
-        <RootNavigator />
+        <ContentProvider>
+          <RootNavigator />
+        </ContentProvider>
       </PrefsProvider>
     </SessionProvider>
   );

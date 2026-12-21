@@ -32,7 +32,10 @@ jobs:
       - name: Build release APK
         working-directory: apps/mobile/android
         env:
-          EXPO_PUBLIC_APP_ENV: local
+          # Repository variables. Until they are set, the app keeps everything on the phone.
+          EXPO_PUBLIC_APP_ENV: ${{ vars.SUPABASE_URL && 'test' || 'local' }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         # arm64 only: every current Samsung phone; keeps the file small and the build fast.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
       - name: Name the file

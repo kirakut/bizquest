@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { dayKey, validateEmail, validatePassword, validatePhone, validateUsername, type RegionCode } from '@bizquest/game-engine';
+import { BIZWORD_PUZZLES, dailyPuzzle, dayKey, validateEmail, validatePassword, validatePhone, validateUsername, type BizWordPuzzle, type RegionCode, type Scope } from '@bizquest/game-engine';
 
 import { computeStats } from '../stats';
 import {
@@ -18,7 +18,7 @@ import {
 /**
  * Prototype backend: accounts and scores live on this phone only.
  * Passwords are salted and hashed, never stored as typed. This is for
- * trying the game; real accounts move to Supabase Auth in phase 1.
+ * trying the game; real accounts use SupabaseBackend.
  */
 
 const KEYS = {
@@ -60,6 +60,15 @@ async function hashPassword(password: string, salt: string): Promise<string> {
 
 export class DeviceBackend implements Backend {
   readonly name = 'On this phone';
+  readonly online = null;
+
+  async puzzles(): Promise<BizWordPuzzle[]> {
+    return BIZWORD_PUZZLES;
+  }
+
+  async dailyPuzzle(scope: Scope, day: string): Promise<BizWordPuzzle> {
+    return dailyPuzzle(BIZWORD_PUZZLES, scope, day);
+  }
 
   private async users(): Promise<StoredUser[]> {
     return readJson<StoredUser[]>(KEYS.users, []);
@@ -143,13 +152,13 @@ export class DeviceBackend implements Backend {
     return (await this.allResults()).filter((r) => r.userId === me.id);
   }
 
-  async recordResult(input: GameResultInput): Promise<GameResult> {
+  async recordResult({ words, ...input }: GameResultInput): Promise<GameResult> {
     const me = await this.requireUser();
     const all = await this.allResults();
     if (input.mode === 'daily' && all.some((r) => r.userId === me.id && r.mode === 'daily' && r.dayKey === input.dayKey && r.gameType === input.gameType)) {
       throw new BackendError('Today\u2019s puzzle is already played');
     }
-    const result: GameResult = { ...input, id: Crypto.randomUUID(), userId: me.id, region: me.region, createdAt: Date.now() };
+    const result: GameResult = { ...input, guesses: words.length, id: Crypto.randomUUID(), userId: me.id, region: me.region, createdAt: Date.now() };
     all.push(result);
     await writeJson(KEYS.results, all);
     return result;

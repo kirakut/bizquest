@@ -22,12 +22,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Game engine tests
+      - name: Game engine and content feed tests
         run: npm test
       - name: Puzzle content check
         run: npm run validate-content
       - name: Type check
         run: npm run typecheck
+      - name: Admin page builds
+        run: npm --workspace apps/admin run build
       - name: Database schema and security rules
         env:
           PGPASSWORD: postgres
@@ -41,3 +43,23 @@ jobs:
       - name: Android bundle builds
         working-directory: apps/mobile
         run: npx expo export --platform android --output-dir /tmp/android
+
+  # The app's own backend code against a real local Supabase (Auth, API and Postgres).
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start Supabase
+        run: npx supabase start -x studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+      - name: Accounts, scores, duels and content feed
+        run: |
+          eval "$(npx supabase status -o env)"
+          export SUPABASE_URL="$API_URL" SUPABASE_DB_URL="$DB_URL"
+          export SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" SUPABASE_SECRET_KEY="$SECRET_KEY"
+          npm run test:cloud
