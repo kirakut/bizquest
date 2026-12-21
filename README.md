@@ -98,10 +98,12 @@ anon key in the matching EAS environment (never in git). `eas.json` already has
 
 Every change pushed to GitHub builds an installable APK automatically.
 
-1. On GitHub, open **Actions > Android APK**, click the newest green run, and
-   download **bizquest-apk** under Artifacts. Unzip it to get the `.apk` file.
-2. Send the `.apk` to your phone (Google Drive, email to yourself, or USB cable).
-3. On the phone, tap the file. If Android says it can't install apps from this
+1. On your phone, open this link in Chrome (you need to be signed in to GitHub
+   if the repository is private):
+   https://github.com/kirakut/bizquest/releases/download/apk-latest/bizquest.apk
+   It is also on the repository's **Releases** page as "Latest test APK".
+2. When the download finishes, tap it (or open **My Files > Downloads**).
+3. If Android says it can't install apps from this
    source, tap **Settings**, turn on **Allow from this source**, then go back and
    tap **Install**. Google Play Protect may warn about an unknown developer; tap
    **More details > Install anyway**. That warning goes away once the app comes
