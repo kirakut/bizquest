@@ -18,7 +18,7 @@ label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; color: var(-
 fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
 legend { font-weight: 600; font-size: 13px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 6px; color: var(--navy); font-size: 15px; font-weight: 400; min-height: 32px; }
-input, select, textarea { font: inherit; color: var(--navy); background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+input, select, textarea { font-family: inherit; font-size: 15px; font-weight: 400; color: var(--navy); background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 input.answer { font-weight: 800; letter-spacing: 2px; }
 button { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 8px; padding: 8px 14px; background: var(--navy); color: #fff; cursor: pointer; }
 button.ghost { background: #fff; color: var(--navy); border-color: var(--border); }
