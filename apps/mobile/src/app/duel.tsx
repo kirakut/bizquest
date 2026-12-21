@@ -17,10 +17,11 @@ import {
 } from '@bizquest/game-engine';
 
 import { BizWordBoard, type BizWordOutcome } from '../components/BizWordBoard';
+import { GamePicker, PuzzleFilters, ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Title } from '../components/ui';
 import { colors, space } from '../config/theme';
-import { GAME_CATALOG } from '../games/catalog';
 import { backend } from '../services';
+import { usePrefs } from '../state/prefs';
 import { useUser } from '../state/session';
 
 /**
@@ -32,6 +33,7 @@ type Phase = 'setup' | 'handoff' | 'playing' | 'over';
 
 export default function DuelScreen() {
   const user = useUser();
+  const { scope, filter, setFilter } = usePrefs();
   const [names, setNames] = useState<string[]>([user.username, '']);
   const [mode, setMode] = useState<MatchMode>('compete');
   const [gameType, setGameType] = useState('bizword');
@@ -49,7 +51,7 @@ export default function DuelScreen() {
     const bad = cleaned.map((n) => validateUsername(n)).find(Boolean);
     if (bad) return setError(`Player names: ${bad}`);
     if (new Set(cleaned.map((n) => n.toLowerCase())).size !== cleaned.length) return setError('Each player needs a different name');
-    const p = practicePuzzle(BIZWORD_PUZZLES, user.region, new Set());
+    const p = practicePuzzle(BIZWORD_PUZZLES, scope, filter, new Set()).puzzle;
     const m = createMatch({
       id: `local-${Date.now()}`,
       gameType,
@@ -97,16 +99,12 @@ export default function DuelScreen() {
       <Screen>
         <Card>
           <Title>Game</Title>
-          <View style={styles.wrap}>
-            {GAME_CATALOG.map((g) => (
-              <Chip
-                key={g.id}
-                label={g.available ? g.name : `${g.name} (soon)`}
-                selected={gameType === g.id}
-                onPress={() => (g.available ? setGameType(g.id) : setError(`${g.name} is coming soon`))}
-              />
-            ))}
-          </View>
+          <GamePicker value={gameType} onChange={setGameType} onUnavailable={(name) => setError(`${name} is coming soon`)} />
+        </Card>
+        <ScopeRow scope={scope} />
+        <Card>
+          <Title>Puzzle</Title>
+          <PuzzleFilters scope={scope} filter={filter} onChange={setFilter} />
         </Card>
         <Card>
           <Title>How to play</Title>

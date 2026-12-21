@@ -1,7 +1,7 @@
 import type { GamePlugin, GameStateBase, PuzzleBase, ScoreBreakdown } from '../../types';
 
 /**
- * BizWord: guess a 5, 6 or 7 letter business word in a fixed number of tries.
+ * BizWord: guess a 5 to 8 letter business word in a fixed number of tries.
  * Each guess marks every letter as correct (right spot), present (elsewhere
  * in the word) or absent.
  */
@@ -10,9 +10,9 @@ export type LetterMark = 'correct' | 'present' | 'absent';
 
 export interface BizWordPuzzle extends PuzzleBase {
   gameType: 'bizword';
-  /** Upper-case A-Z only, 5 to 7 letters. */
+  /** Upper-case A-Z only, 5 to 8 letters. */
   answer: string;
-  /** Ordered from vague to specific. Each one costs points. */
+  /** Written clues, vague first. Generated letter clues are added after these (see allHints). */
   hints: string[];
   maxGuesses?: number;
 }
@@ -33,10 +33,12 @@ export type BizWordMove = { type: 'guess'; word: string };
 
 export const DEFAULT_MAX_GUESSES = 6;
 export const MIN_LENGTH = 5;
-export const MAX_LENGTH = 7;
+export const MAX_LENGTH = 8;
+/** Every puzzle offers at least this many hints. */
+export const MIN_HINTS = 10;
 
 const DIFFICULTY_MULTIPLIER = { easy: 1, medium: 1.5, hard: 2 } as const;
-const HINT_PENALTY = 5;
+export const HINT_PENALTY = 3;
 
 /**
  * Marks a guess against the answer. Handles repeated letters the standard way:
@@ -82,6 +84,40 @@ export function keyboardMarks(guesses: EvaluatedGuess[]): Record<string, LetterM
     });
   }
   return result;
+}
+
+const REGION_NAMES: Record<string, string> = {
+  IN: 'India',
+  AU: 'Australia',
+  US: 'the United States',
+  GB: 'the United Kingdom',
+};
+
+/**
+ * All hints for a puzzle, vague first: the written clues, then generated ones
+ * (type, sector, where it's known, vowels, repeats, first and last letter, then
+ * single letters). Generated letter hints never reveal the whole word: at
+ * least one letter always stays hidden.
+ */
+export function allHints(p: BizWordPuzzle): string[] {
+  const a = p.answer;
+  const n = a.length;
+  const vowels = a.split('').filter((c) => 'AEIOU'.includes(c)).length;
+  const repeats = new Set(a).size < n;
+  const places = p.regions.filter((r) => r !== 'GLOBAL').map((r) => REGION_NAMES[r] ?? r);
+  const hints = [
+    ...p.hints,
+    p.category === 'companies' ? 'It is a company or brand name' : 'It is a business word, not a company name',
+    `Sector: ${p.sector}`,
+    places.length ? `Best known in ${places.join(' and ')}` : 'Used by businesses worldwide',
+    `It has ${vowels} vowel${vowels === 1 ? '' : 's'} (A, E, I, O, U)`,
+    repeats ? 'At least one letter appears more than once' : 'No letter appears twice',
+    `It starts with ${a[0]}`,
+    `It ends with ${a[n - 1]}`,
+  ];
+  // Reveal middle letters left to right, keeping the second-to-last hidden.
+  for (let i = 1; i <= n - 3; i++) hints.push(`Letter ${i + 1} is ${a[i]}`);
+  return [...new Set(hints)];
 }
 
 export function normaliseGuess(word: string): string {
@@ -133,10 +169,11 @@ export const bizWord: GamePlugin<BizWordPuzzle, BizWordState, BizWordMove> = {
   },
 
   useHint(state, puzzle) {
-    if (state.status !== 'playing' || state.hintsUsed >= puzzle.hints.length) {
+    const hints = allHints(puzzle);
+    if (state.status !== 'playing' || state.hintsUsed >= hints.length) {
       return { state, hint: null };
     }
-    const hint = puzzle.hints[state.hintsUsed] ?? null;
+    const hint = hints[state.hintsUsed] ?? null;
     return { state: { ...state, hintsUsed: state.hintsUsed + 1 }, hint };
   },
 
@@ -161,6 +198,7 @@ export const bizWord: GamePlugin<BizWordPuzzle, BizWordState, BizWordMove> = {
     if (p.hints.some((h) => h.toUpperCase().includes(p.answer))) {
       errors.push(`${p.id}: a hint gives away the answer`);
     }
+    if (allHints(p).length < MIN_HINTS) errors.push(`${p.id}: fewer than ${MIN_HINTS} hints`);
     if (!p.fact.trim()) errors.push(`${p.id}: needs a fact`);
     if (p.regions.length === 0) errors.push(`${p.id}: needs at least one region`);
     return errors;

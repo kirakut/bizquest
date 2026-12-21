@@ -1,8 +1,15 @@
-import type { PuzzleBase, RegionCode } from '../types';
+import type { Category, Difficulty, PuzzleBase, RegionCode, Sector } from '../types';
+import { countriesInScope, countryScope, scopeKey, type Scope } from '../geography/scope';
 
-/** Puzzles for a region: that region's own puzzles plus the global ones. */
+/** Puzzles for a region of interest: puzzles tagged with any country in it, plus the global ones. */
+export function puzzlesForScope<T extends PuzzleBase>(all: T[], scope: Scope): T[] {
+  const countries = new Set<RegionCode>(countriesInScope(scope));
+  return all.filter((p) => p.regions.includes('GLOBAL') || p.regions.some((r) => countries.has(r)));
+}
+
+/** Puzzles for one country plus the global ones. */
 export function puzzlesForRegion<T extends PuzzleBase>(all: T[], region: RegionCode): T[] {
-  return all.filter((p) => p.regions.includes(region) || p.regions.includes('GLOBAL'));
+  return region === 'GLOBAL' ? all.filter((p) => p.regions.includes('GLOBAL')) : puzzlesForScope(all, countryScope(region));
 }
 
 /** Small, stable string hash (FNV-1a). Same input gives the same output on every device. */
@@ -44,24 +51,73 @@ export function dayKey(date: Date, region: RegionCode = 'GLOBAL'): string {
 }
 
 /**
- * The daily puzzle: everyone in the same region on the same local day gets the same one.
+ * The daily puzzle: everyone with the same region of interest on the same day
+ * gets the same one. `day` is the player's local day (see dayKey).
  * The server will own this in the cloud phases; the rule stays the same.
  */
-export function dailyPuzzle<T extends PuzzleBase>(all: T[], region: RegionCode, date: Date): T {
-  const pool = puzzlesForRegion(all, region);
-  if (pool.length === 0) throw new Error(`No puzzles for region ${region}`);
-  return pool[hashString(`${dayKey(date, region)}:${region}`) % pool.length]!;
+export function dailyPuzzle<T extends PuzzleBase>(all: T[], scope: Scope, day: string): T {
+  const pool = puzzlesForScope(all, scope);
+  if (pool.length === 0) throw new Error(`No puzzles for ${scopeKey(scope)}`);
+  return pool[hashString(`${day}:${scopeKey(scope)}`) % pool.length]!;
 }
 
-/** A random practice puzzle, avoiding ones already played when possible. */
-export function practicePuzzle<T extends PuzzleBase>(
+export interface PuzzleFilter {
+  /** Word length, or undefined for any. */
+  length?: number;
+  difficulty?: Difficulty;
+  category?: Category;
+  sector?: Sector;
+}
+
+/** Puzzle-shaped things with an answer length (word games). */
+type Sized = PuzzleBase & { answer: string };
+
+export function matchesFilter(p: Sized, f: PuzzleFilter): boolean {
+  return (
+    (f.length === undefined || p.answer.length === f.length) &&
+    (f.difficulty === undefined || p.difficulty === f.difficulty) &&
+    (f.category === undefined || p.category === f.category) &&
+    (f.sector === undefined || p.sector === f.sector)
+  );
+}
+
+export interface PracticePick<T> {
+  puzzle: T;
+  /** False when nothing matched the filter exactly and a near match was used. */
+  exact: boolean;
+}
+
+/**
+ * A practice puzzle in the region of interest that matches the chosen length
+ * length, difficulty, category and sector, preferring ones not played yet.
+ * If none match, drops choices one at a time (difficulty, sector, length,
+ * category) until something matches, and says so.
+ */
+export function practicePuzzle<T extends Sized>(
   all: T[],
-  region: RegionCode,
+  scope: Scope,
+  filter: PuzzleFilter,
   playedIds: ReadonlySet<string>,
   random: () => number = Math.random,
-): T {
-  const pool = puzzlesForRegion(all, region);
-  const fresh = pool.filter((p) => !playedIds.has(p.id));
-  const from = fresh.length > 0 ? fresh : pool;
-  return from[Math.floor(random() * from.length)]!;
+): PracticePick<T> {
+  const pool = puzzlesForScope(all, scope);
+  const attempts: PuzzleFilter[] = [filter];
+  let relaxed: PuzzleFilter = { ...filter };
+  for (const key of ['difficulty', 'sector', 'length', 'category'] as const) {
+    relaxed = { ...relaxed, [key]: undefined };
+    attempts.push(relaxed);
+  }
+  for (let i = 0; i < attempts.length; i++) {
+    const matching = pool.filter((p) => matchesFilter(p, attempts[i]!));
+    if (matching.length === 0) continue;
+    const fresh = matching.filter((p) => !playedIds.has(p.id));
+    const from = fresh.length > 0 ? fresh : matching;
+    return { puzzle: from[Math.floor(random() * from.length)]!, exact: i === 0 };
+  }
+  throw new Error(`No puzzles for ${scopeKey(scope)}`);
+}
+
+/** How many puzzles match, for showing "12 puzzles" next to the choices. */
+export function countMatching<T extends Sized>(all: T[], scope: Scope, filter: PuzzleFilter): number {
+  return puzzlesForScope(all, scope).filter((p) => matchesFilter(p, filter)).length;
 }

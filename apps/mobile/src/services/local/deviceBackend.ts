@@ -178,7 +178,7 @@ export class DeviceBackend implements Backend {
       region: u.profile.region,
       points: totals.get(u.profile.id) ?? 0,
     }));
-    const inScope = (region: RegionCode) => scope.kind === 'global' || scope.region === region;
+    const inScope = (region: RegionCode) => scope.countries === null || scope.countries.includes(region);
     return [...real, ...SAMPLE_PLAYERS]
       .filter((e) => inScope(e.region))
       .sort((a, b) => b.points - a.points)
