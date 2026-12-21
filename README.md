@@ -93,3 +93,20 @@ uses real Supabase accounts and the shared leaderboard.
 For test, UAT and prod, create one Supabase project each and put its URL and
 anon key in the matching EAS environment (never in git). `eas.json` already has
 `test`, `uat` and `production` build profiles.
+
+## Install as a normal app (APK, no Expo Go)
+
+Every change pushed to GitHub builds an installable APK automatically.
+
+1. On GitHub, open **Actions > Android APK**, click the newest green run, and
+   download **bizquest-apk** under Artifacts. Unzip it to get the `.apk` file.
+2. Send the `.apk` to your phone (Google Drive, email to yourself, or USB cable).
+3. On the phone, tap the file. If Android says it can't install apps from this
+   source, tap **Settings**, turn on **Allow from this source**, then go back and
+   tap **Install**. Google Play Protect may warn about an unknown developer; tap
+   **More details > Install anyway**. That warning goes away once the app comes
+   from the Play Store.
+
+This build keeps everything on the phone, like the Expo Go version. It is
+signed with a test key, so before the Play Store we switch to EAS builds with a
+real signing key (see `apps/mobile/eas.json`).
