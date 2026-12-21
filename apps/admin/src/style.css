@@ -9,6 +9,7 @@ nav .env { margin-right: 16px; padding: 1px 8px; border: 1px solid #ffffff66; bo
 nav .out { margin-left: auto; }
 main { max-width: 1040px; margin: 0 auto; padding: 24px; }
 main.narrow { max-width: 420px; }
+h2 { font-size: 15px; margin: 12px 0 0; }
 h1 { font-size: 24px; margin: 0; flex: 1 0 auto; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 16px 0; }
@@ -37,5 +38,8 @@ th { font-size: 13px; color: var(--muted); border-top: 0; }
 .muted { color: var(--muted); }
 .error, .issues { color: var(--danger); }
 .issues { margin: 0; padding-left: 20px; }
+.news { margin: 0 0 12px; padding: 8px 12px; background: #fff6d6; border-radius: 8px; }
+.reports p { margin: 4px 0 12px; white-space: pre-line; max-width: 75ch; }
+.reports summary { font-weight: 700; cursor: pointer; }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }

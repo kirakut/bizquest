@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { Reports } from './Reports';
 import { ContentForm, REGION_OPTIONS } from './ContentForm';
 import { allRows, db, message, problems, toRow, unwrap, type Candidate, type Content, type FeedRun } from './db';
 
@@ -14,7 +15,7 @@ export function Review({ onCount }: { onCount: (n: number) => void }) {
     try {
       const [pending, recent] = await Promise.all([
         allRows<Candidate>((from, to) => db.from('puzzle_candidates').select('*').eq('status', 'pending').order('created_at').order('id').range(from, to)),
-        db.from('feed_runs').select('*').order('created_at', { ascending: false }).limit(5).then(unwrap),
+        db.from('feed_runs').select('*').order('created_at', { ascending: false }).limit(10).then(unwrap),
       ]);
       setRows(pending);
       setRuns((recent ?? []) as FeedRun[]);
@@ -28,7 +29,6 @@ export function Review({ onCount }: { onCount: (n: number) => void }) {
   }, [rows, onCount]);
 
   const shown = (rows ?? []).filter((r) => !region || r.regions.includes(region as Candidate['regions'][number]));
-  const failed = runs.filter((r) => r.error);
 
   return (
     <>
@@ -47,9 +47,7 @@ export function Review({ onCount }: { onCount: (n: number) => void }) {
           : 'The weekly feed hasn’t run yet.'}{' '}
         Check the fact against its source before you approve. Approved puzzles go live straight away.
       </p>
-      {failed.map((r) => (
-        <p key={r.id} className="error">The feed failed for {r.region}: {r.error}</p>
-      ))}
+      <Reports runs={runs} />
       {error ? <p className="error" role="alert">{error}</p> : null}
       {rows && shown.length === 0 ? <p className="empty">Nothing waiting{region ? ' for this region' : ''}.</p> : null}
       {shown.map((r) => (
@@ -81,6 +79,7 @@ function DraftCard({ draft, onDone }: { draft: Candidate; onDone: () => void }) 
 
   return (
     <article className="card">
+      {draft.news_note ? <p className="news"><strong>In the news:</strong> {draft.news_note}</p> : null}
       <ContentForm value={value} onChange={setValue} />
       {error ? <p className="error" role="alert">{error}</p> : null}
       <div className="actions">

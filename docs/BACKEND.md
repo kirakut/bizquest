@@ -18,12 +18,19 @@ With neither set up, the app still works on its own and keeps everything on the 
 Every Monday morning (Sydney)            You                      Players
 GitHub Actions: content-feed.yml         Admin page
   for India, Australia, US, UK, global
-  Claude searches the web and drafts --> Review tab: check the --> live straight away
-  automatic checks drop bad ones         fact, edit, approve      in practice and duels
+  the AI editor scans business news, --> Review tab: read its ----> live straight away
+  drafts puzzles, writes a report        report, check the fact,  in practice and duels
+  automatic checks drop bad ones         edit, approve
   fills empty days, 4 weeks ahead -----> Daily puzzles tab: -----> one daily per region
                                          swap any day
 ```
 
+- About half the drafts come from the last two weeks of business news. News decides the
+  word; the fact shown to players has to be one that stays true. Each news draft carries
+  a note for you on the story behind it.
+- After each run the editor's report (stories read, used and skipped, what to double-check)
+  is at the top of the Review tab. GitHub also posts counts on an issue called "Weekly
+  content report" and emails you. Answers are left out there because the repository is public.
 - Automatic checks drop a draft if the word isn't 5 to 8 letters, a hint gives it
   away, the answer was ever used or rejected, or its source wasn't in the search results.
 - Each region of interest (country, continent, business region, world) has its own
@@ -59,6 +66,13 @@ npm run feed -- --file samples/starter.json
 ```
 
 `npm run db:stop` stops it and keeps the data. `npm run db:reset` wipes it and starts fresh.
+
+## Who can do what
+
+- **The schedule and the editor's instructions**: anyone with write access to this repository.
+  The schedule is `.github/workflows/content-feed.yml`; the instructions it follows are the
+  `prompt` function in `packages/content-feed/src/draft.ts` (TypeScript).
+- **Approving puzzles**: only admins in the database, below.
 
 ## Make yourself an admin
 
@@ -97,7 +111,7 @@ For UAT and production, repeat with a separate Supabase project.
 
 ## What the AI drafts cost
 
-The job makes one Claude request per region each week (5 in all), each with up to 10
+The job makes one Claude request per region each week (5 in all), each with up to 15
 web searches, billed to your Anthropic account. Set a monthly limit there. To use a
 cheaper model, add a repository variable `FEED_MODEL`, for example `claude-sonnet-5-6`.
 

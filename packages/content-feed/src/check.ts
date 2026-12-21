@@ -11,6 +11,7 @@ export interface Candidate {
   fact: string;
   payload: { answer: string; hints: string[]; maxGuesses: number };
   source_url: string | null;
+  news_note: string | null;
 }
 
 export interface Checked {
@@ -48,6 +49,7 @@ export function checkDrafts(drafts: Draft[], region: RegionCode, taken: Iterable
       fact: puzzle.fact,
       payload: { answer, hints, maxGuesses: 6 },
       source_url: /^https?:\/\//.test(d.source_url) ? d.source_url : null,
+      news_note: d.news_note?.trim() || null,
     });
   }
   return result;

@@ -32,6 +32,7 @@ export interface Puzzle extends Content {
 export interface Candidate extends Content {
   id: string;
   status: 'pending' | 'approved' | 'rejected';
+  news_note: string | null;
   created_at: string;
 }
 
@@ -40,6 +41,7 @@ export interface FeedRun {
   region: string;
   drafted: number;
   dropped: number;
+  report: string | null;
   error: string | null;
   created_at: string;
 }

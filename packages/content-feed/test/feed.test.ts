@@ -9,7 +9,7 @@ import { draftPuzzles, prompt, type Ask, type Draft } from '../src/draft';
 const URL_OK = 'https://example.com/a';
 const draft = (over: Partial<Draft> = {}): Draft => ({
   answer: 'ZEBRA', hints: ['Stripes', 'Barcodes', 'A label printer brand'], fact: 'A fact.', category: 'companies', sector: 'Technology',
-  difficulty: 'medium', source_url: URL_OK, ...over,
+  difficulty: 'medium', source_url: URL_OK, news_note: null, ...over,
 });
 const why = (d: Draft, taken: string[] = []) => checkDrafts([d], 'US', taken, new Set([URL_OK])).dropped[0]?.why;
 
@@ -33,15 +33,16 @@ describe('checkDrafts', () => {
 describe('draftPuzzles', () => {
   const reply = (stop_reason: string, content: unknown[]) => ({ stop_reason, content }) as Anthropic.Beta.Messages.BetaMessage;
   const search = { type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: URL_OK }] };
-  const args = { model: 'm', region: 'US' as const, count: 2, taken: ['APPLE'] };
+  const args = { model: 'm', region: 'US' as const, count: 2, taken: ['APPLE'], today: '2027-01-04' };
 
   it('resumes a paused search and collects sources from every turn', async () => {
-    const replies = [reply('pause_turn', [search]), reply('end_turn', [{ type: 'text', text: 'x' }, { type: 'text', text: JSON.stringify({ puzzles: [draft()] }) }])];
+    const replies = [reply('pause_turn', [search]), reply('end_turn', [{ type: 'text', text: 'x' }, { type: 'text', text: JSON.stringify({ report: 'Looked at two stories.', puzzles: [draft()] }) }])];
     const seen: number[] = [];
     const ask: Ask = async (p) => (seen.push(p.messages.length), replies.shift()!);
     const batch = await draftPuzzles(ask, args);
     expect(seen).toEqual([1, 2]);
     expect(batch.drafts).toHaveLength(1);
+    expect(batch.report).toBe('Looked at two stories.');
     expect(batch.sources.has(URL_OK)).toBe(true);
   });
   it('refuses to use a reply that was cut short', async () => {
@@ -50,7 +51,7 @@ describe('draftPuzzles', () => {
     }
   });
   it('names the country and the used answers in the prompt', () => {
-    expect(prompt('IN', 5, ['APPLE'])).toMatch(/India[\s\S]*APPLE/);
+    expect(prompt('IN', 5, ['APPLE'], '2027-01-04')).toMatch(/2027-01-04[\s\S]*India[\s\S]*APPLE/);
   });
 });
 

@@ -1,6 +1,6 @@
 /*
- * The weekly content job. For each region: draft puzzles, check them, and put
- * the good ones in the review queue. Then schedule daily puzzles four weeks
+ * The AI editor, run weekly. For each region: scan recent business news, draft
+ * puzzles, check them, put the good ones in the review queue and file a report. Then schedule daily puzzles four weeks
  * ahead from what is already live. Nothing here publishes a puzzle: an admin
  * approves each draft in the admin page.
  *
@@ -37,9 +37,10 @@ function need(name: string): string {
   return v;
 }
 
+/** Printed, and shown on the run's GitHub page. That page can be public, so never include answers. */
 function report(line: string): void {
   console.log(line);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);
+  for (const file of [process.env.GITHUB_STEP_SUMMARY, process.env.REPORT_FILE]) if (file) appendFileSync(file, `${line}\n\n`);
 }
 
 async function main(): Promise<boolean> {
@@ -64,14 +65,15 @@ async function main(): Promise<boolean> {
     }
   }
 
-  async function queue(region: RegionCode, source: string, make: () => Promise<Checked>): Promise<boolean> {
+  async function queue(region: RegionCode, source: string, make: () => Promise<Checked & { report?: string }>): Promise<boolean> {
     const run = must(await db.from('feed_runs').insert({ region, source }).select('id').single()) as { id: string };
     try {
-      const { keep, dropped } = await make();
+      const { keep, dropped, report: written } = await make();
       if (keep.length) must(await db.from('puzzle_candidates').insert(keep.map((c) => ({ ...c, feed_run_id: run.id }))));
       keep.forEach((c) => taken.add(c.payload.answer));
-      must(await db.from('feed_runs').update({ drafted: keep.length, dropped: dropped.length }).eq('id', run.id));
-      report(`**${region}**: ${keep.length} drafts to review${dropped.length ? `, ${dropped.length} dropped (${dropped.map((d) => `${d.answer}: ${d.why}`).join('; ')})` : ''}`);
+      must(await db.from('feed_runs').update({ drafted: keep.length, dropped: dropped.length, report: written }).eq('id', run.id));
+      const news = keep.filter((c) => c.news_note).length;
+      report(`**${region}**: ${keep.length} drafts to review${news ? `, ${news} from recent news` : ''}${dropped.length ? `. ${dropped.length} dropped by the automatic checks` : ''}`);
       return true;
     } catch (e) {
       // One region failing shouldn't stop the others or the calendar.
@@ -97,8 +99,11 @@ async function main(): Promise<boolean> {
       for (const region of regions) {
         ok =
           (await queue(region, model, async () => {
-            const { drafts, sources } = await draftPuzzles(ask, { model, region, count, taken: [...taken] });
-            return checkDrafts(drafts, region, taken, sources);
+            const today = new Date().toISOString().slice(0, 10);
+            const batch = await draftPuzzles(ask, { model, region, count, taken: [...taken], today });
+            const checked = checkDrafts(batch.drafts, region, taken, batch.sources);
+            const dropped = checked.dropped.map((d) => `${d.answer} (${d.why})`).join(', ');
+            return { ...checked, report: batch.report + (dropped ? `\n\nDropped by the automatic checks: ${dropped}.` : '') };
           })) && ok;
       }
     } else {

@@ -566,6 +566,7 @@ create table public.feed_runs (
   source text not null, -- the model that drafted, or the file that was loaded
   drafted int not null default 0,
   dropped int not null default 0,
+  report text, -- what the AI editor looked at and why it chose these, for admins
   error text,
   created_at timestamptz not null default now()
 );
@@ -581,6 +582,7 @@ create table public.puzzle_candidates (
   fact text not null,
   payload jsonb not null,
   source_url text check (source_url ~ '^https?://'), -- where the reviewer can check the fact
+  news_note text, -- the recent story behind this draft, if any; reviewers only
   feed_run_id uuid references public.feed_runs (id) on delete set null,
   puzzle_id text references public.puzzles (id),
   reviewed_by uuid references auth.users (id) on delete set null,

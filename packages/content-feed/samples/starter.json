@@ -11,7 +11,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Titan_Company"
+      "source_url": "https://en.wikipedia.org/wiki/Titan_Company",
+      "news_note": null
     },
     {
       "answer": "DABUR",
@@ -24,7 +25,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Dabur"
+      "source_url": "https://en.wikipedia.org/wiki/Dabur",
+      "news_note": null
     },
     {
       "answer": "PAYTM",
@@ -37,7 +39,8 @@
       "category": "companies",
       "sector": "Technology",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Paytm"
+      "source_url": "https://en.wikipedia.org/wiki/Paytm",
+      "news_note": null
     },
     {
       "answer": "FLIPKART",
@@ -50,7 +53,8 @@
       "category": "companies",
       "sector": "Retail",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Flipkart"
+      "source_url": "https://en.wikipedia.org/wiki/Flipkart",
+      "news_note": null
     }
   ],
   "AU": [
@@ -65,7 +69,8 @@
       "category": "companies",
       "sector": "Healthcare",
       "difficulty": "hard",
-      "source_url": "https://en.wikipedia.org/wiki/Cochlear_Limited"
+      "source_url": "https://en.wikipedia.org/wiki/Cochlear_Limited",
+      "news_note": null
     },
     {
       "answer": "ARNOTTS",
@@ -78,7 +83,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Arnott%27s_Group"
+      "source_url": "https://en.wikipedia.org/wiki/Arnott%27s_Group",
+      "news_note": null
     },
     {
       "answer": "VEGEMITE",
@@ -91,7 +97,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Vegemite"
+      "source_url": "https://en.wikipedia.org/wiki/Vegemite",
+      "news_note": null
     },
     {
       "answer": "SUPER",
@@ -104,7 +111,8 @@
       "category": "markets",
       "sector": "Finance",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Superannuation_in_Australia"
+      "source_url": "https://en.wikipedia.org/wiki/Superannuation_in_Australia",
+      "news_note": null
     }
   ],
   "US": [
@@ -119,7 +127,8 @@
       "category": "companies",
       "sector": "Retail",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Costco"
+      "source_url": "https://en.wikipedia.org/wiki/Costco",
+      "news_note": null
     },
     {
       "answer": "INTEL",
@@ -132,7 +141,8 @@
       "category": "companies",
       "sector": "Technology",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Intel"
+      "source_url": "https://en.wikipedia.org/wiki/Intel",
+      "news_note": null
     },
     {
       "answer": "PFIZER",
@@ -145,7 +155,8 @@
       "category": "companies",
       "sector": "Healthcare",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Pfizer"
+      "source_url": "https://en.wikipedia.org/wiki/Pfizer",
+      "news_note": null
     },
     {
       "answer": "TESLA",
@@ -158,7 +169,8 @@
       "category": "companies",
       "sector": "Automotive",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Tesla,_Inc."
+      "source_url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+      "news_note": null
     }
   ],
   "GB": [
@@ -173,7 +185,8 @@
       "category": "companies",
       "sector": "Retail",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Greggs"
+      "source_url": "https://en.wikipedia.org/wiki/Greggs",
+      "news_note": null
     },
     {
       "answer": "OCADO",
@@ -186,7 +199,8 @@
       "category": "companies",
       "sector": "Retail",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Ocado"
+      "source_url": "https://en.wikipedia.org/wiki/Ocado",
+      "news_note": null
     },
     {
       "answer": "CADBURY",
@@ -199,7 +213,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Cadbury"
+      "source_url": "https://en.wikipedia.org/wiki/Cadbury",
+      "news_note": null
     },
     {
       "answer": "BURBERRY",
@@ -212,7 +227,8 @@
       "category": "companies",
       "sector": "Consumer",
       "difficulty": "medium",
-      "source_url": "https://en.wikipedia.org/wiki/Burberry"
+      "source_url": "https://en.wikipedia.org/wiki/Burberry",
+      "news_note": null
     }
   ],
   "GLOBAL": [
@@ -227,7 +243,8 @@
       "category": "ideas",
       "sector": "General",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Patent"
+      "source_url": "https://en.wikipedia.org/wiki/Patent",
+      "news_note": null
     },
     {
       "answer": "MONOPOLY",
@@ -240,7 +257,8 @@
       "category": "ideas",
       "sector": "General",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Monopoly"
+      "source_url": "https://en.wikipedia.org/wiki/Monopoly",
+      "news_note": null
     },
     {
       "answer": "BITCOIN",
@@ -253,7 +271,8 @@
       "category": "markets",
       "sector": "Finance",
       "difficulty": "easy",
-      "source_url": "https://en.wikipedia.org/wiki/Bitcoin"
+      "source_url": "https://en.wikipedia.org/wiki/Bitcoin",
+      "news_note": null
     }
   ]
 }
