@@ -1,0 +1,57 @@
+name: Android APK
+# Builds an installable APK (release build, signed with the standard test key)
+# for sideloading onto a phone. Download it from the run's "Artifacts" section.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write # to publish the APK on the "apk-latest" release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_APP_ENV: local
+        # arm64 only: every current Samsung phone; keeps the file small and the build fast.
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Name the file
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk bizquest.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bizquest-apk
+          path: bizquest.apk
+          retention-days: 30
+      # A fixed download link that opens straight on a phone:
+      # https://github.com/<owner>/<repo>/releases/download/apk-latest/bizquest.apk
+      - name: Publish to the apk-latest release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view apk-latest >/dev/null 2>&1; then
+            gh release create apk-latest --prerelease --target "${{ github.sha }}" \
+              --title "Latest test APK" \
+              --notes "Newest test build of BizQuest for sideloading. Replaced on every build. Not for the Play Store."
+          fi
+          gh release upload apk-latest bizquest.apk --clobber
