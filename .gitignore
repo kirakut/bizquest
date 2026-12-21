@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+.env
+.env*.local
+supabase/.temp/
+supabase/.branches/
+.DS_Store

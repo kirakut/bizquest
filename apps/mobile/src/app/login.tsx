@@ -1,0 +1,80 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { REGIONS, type RegionCode } from '@bizquest/game-engine';
+
+import { Button, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
+import { env } from '../config/env';
+import { colors, space } from '../config/theme';
+import { useSession } from '../state/session';
+
+export default function LoginScreen() {
+  const { signIn, signUp } = useSession();
+  const [mode, setMode] = useState<'signin' | 'signup'>('signup');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [username, setUsername] = useState('');
+  const [region, setRegion] = useState<RegionCode>('AU');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setBusy(true);
+    try {
+      if (mode === 'signin') await signIn(email, password);
+      else await signUp({ email, password, phone, username, region });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen>
+      <View style={styles.hero}>
+        <Text style={styles.logo}>BizQuest</Text>
+        <Text style={styles.tagline}>Daily business word puzzles. Learn a fact every round.</Text>
+      </View>
+      <Card>
+        <View style={styles.tabs}>
+          <Chip label="Create account" selected={mode === 'signup'} onPress={() => setMode('signup')} />
+          <Chip label="Sign in" selected={mode === 'signin'} onPress={() => setMode('signin')} />
+        </View>
+        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 letters and numbers" />
+        {mode === 'signup' ? (
+          <>
+            <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+61 412 345 678" />
+            <Field label="Username (shown on leaderboards)" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="market_whiz" />
+            <Text style={styles.label}>Your region</Text>
+            <View style={styles.regions}>
+              {REGIONS.map((r) => (
+                <Chip key={r.code} label={`${r.flag} ${r.name}`} selected={region === r.code} onPress={() => setRegion(r.code)} />
+              ))}
+            </View>
+          </>
+        ) : null}
+        <ErrorText>{error}</ErrorText>
+        <Button label={mode === 'signin' ? 'Sign in' : 'Create account'} onPress={submit} busy={busy} />
+      </Card>
+      <Text style={styles.footer}>
+        {env.backend === 'device'
+          ? 'Prototype mode: your account and scores are saved on this phone only.'
+          : `Connected to the ${env.appEnv} server.`}
+        {'\n'}We only store your email, password (encrypted) and mobile number.
+      </Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { alignItems: 'center', paddingVertical: space(6), gap: space(2) },
+  logo: { fontSize: 40, fontWeight: '900', color: colors.navy },
+  tagline: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  tabs: { flexDirection: 'row', gap: space(2), marginBottom: space(2) },
+  label: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  regions: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginBottom: space(2) },
+  footer: { fontSize: 12, color: colors.muted, textAlign: 'center' },
+});

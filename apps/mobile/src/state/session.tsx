@@ -1,0 +1,57 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { backend, type SignUpInput, type UserProfile } from '../services';
+
+interface SessionValue {
+  user: UserProfile | null;
+  loading: boolean;
+  signIn(email: string, password: string): Promise<void>;
+  signUp(input: SignUpInput): Promise<void>;
+  signOut(): Promise<void>;
+  updateProfile(patch: Partial<Pick<UserProfile, 'username' | 'region' | 'phone'>>): Promise<void>;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    backend
+      .currentUser()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => setUser(await backend.signIn(email, password)), []);
+  const signUp = useCallback(async (input: SignUpInput) => setUser(await backend.signUp(input)), []);
+  const signOut = useCallback(async () => {
+    await backend.signOut();
+    setUser(null);
+  }, []);
+  const updateProfile = useCallback(
+    async (patch: Partial<Pick<UserProfile, 'username' | 'region' | 'phone'>>) => setUser(await backend.updateProfile(patch)),
+    [],
+  );
+
+  const value = useMemo(
+    () => ({ user, loading, signIn, signUp, signOut, updateProfile }),
+    [user, loading, signIn, signUp, signOut, updateProfile],
+  );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionValue {
+  const ctx = useContext(SessionContext);
+  if (!ctx) throw new Error('useSession must be used inside SessionProvider');
+  return ctx;
+}
+
+/** For screens behind the sign-in guard, where a user always exists. */
+export function useUser(): UserProfile {
+  const { user } = useSession();
+  if (!user) throw new Error('No signed-in user');
+  return user;
+}

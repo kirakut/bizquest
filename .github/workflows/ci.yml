@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Game engine tests
+        run: npm test
+      - name: Puzzle content check
+        run: npm run validate-content
+      - name: Type check
+        run: npm run typecheck
+      - name: Database schema and security rules
+        env:
+          PGPASSWORD: postgres
+        run: |
+          P="psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q"
+          $P -c "create database bq"
+          $P -d bq -f supabase/tests/auth_stub.sql
+          for f in supabase/migrations/*.sql; do $P -d bq -f "$f"; done
+          $P -d bq -f supabase/seed.sql
+          $P -d bq -f supabase/tests/schema_test.sql
+      - name: Android bundle builds
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir /tmp/android

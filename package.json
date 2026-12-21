@@ -1,0 +1,17 @@
+{
+  "name": "bizquest",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm --workspace apps/mobile run start",
+    "mobile:tunnel": "npm --workspace apps/mobile run start:tunnel",
+    "test": "npm --workspace packages/game-engine run test",
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "validate-content": "npm --workspace packages/game-engine run validate-content",
+    "export-seed": "npm --workspace packages/game-engine run export-seed"
+  }
+}
