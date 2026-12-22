@@ -28,6 +28,48 @@ jobs:
           for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY SUPABASE_DB_URL ANTHROPIC_API_KEY; do
             if [ -n "${!name}" ]; then echo "$name: set"; else echo "::warning::$name is missing"; fi
           done
+      - name: Check the database password works
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+        # Says what looks wrong without ever printing the password: logs of a public repository are public.
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+          url = os.environ["SUPABASE_DB_URL"]
+          problems = []
+          if not url:
+              sys.exit("::error::Add the SUPABASE_DB_URL secret first (docs/BACKEND.md)")
+          if url != url.strip():
+              problems.append("there is a space or line break before or after it")
+          url = url.strip()
+          m = re.fullmatch(r"postgres(?:ql)?://([^:/@]+):(.*)@([^@/:]+):(\d+)/(\w+)(\?.*)?", url, re.S)
+          if not m:
+              problems.append("it isn't in the form postgresql://USER:PASSWORD@HOST:PORT/postgres")
+          else:
+              user, password = m[1], m[2]
+              ref = re.sub(r"^https://|\..*$", "", os.environ["SUPABASE_URL"].strip())
+              if "." in user and ref and user.split(".", 1)[1] != ref:
+                  problems.append("it is for a different project than SUPABASE_URL")
+              if re.search(r"YOUR.?PASSWORD|NEWPASSWORD", password, re.I):
+                  problems.append("it still has the placeholder instead of your password")
+              if not password:
+                  problems.append("the password is empty")
+              if re.search(r"[\[\]<>\s]", password):
+                  problems.append("the password part has brackets or spaces")
+              if re.search(r"[@:/?#]|%(?![0-9A-Fa-f]{2})", password):
+                  problems.append("the password has symbols that must be percent-encoded")
+          for p in problems:
+              print(f"::error::SUPABASE_DB_URL: {p}")
+          if problems:
+              sys.exit(1)
+          test = subprocess.run(["psql", url, "-qAtc", "select 1"], capture_output=True, text=True)
+          if test.returncode:
+              if "password authentication failed" in test.stderr:
+                  sys.exit("::error::SUPABASE_DB_URL is well formed, but Supabase says the password is wrong. Reset it under Database > Settings.")
+              sys.exit("::error::Couldn't connect to the database. Is the project paused?")
+          print("Connected.")
+          PY
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -35,8 +77,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Apply migrations
+        if: github.ref == 'refs/heads/main' # a run from another branch only checks the settings
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Add the SUPABASE_DB_URL secret first (docs/BACKEND.md)"; exit 1; fi
-          npx supabase db push --db-url "$SUPABASE_DB_URL" --include-seed --yes
+        run: npx supabase db push --db-url "$SUPABASE_DB_URL" --include-seed --yes
