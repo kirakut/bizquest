@@ -12,6 +12,7 @@ import {
   type LeaderboardScope,
   type OnlineDuels,
   type OnlineMatch,
+  type PasswordReset,
   type PlayerStats,
   type SignUpInput,
   type UserProfile,
@@ -108,6 +109,8 @@ function toMatch(r: MatchRow): OnlineMatch {
 }
 
 const OFFLINE = 'Can\u2019t reach BizQuest. Check your internet connection and try again.';
+/** Must be in the Supabase project's list of redirect URLs, or the emailed link won't open the app. */
+const RESET_LINK = 'bizquest://reset-password';
 const PROFILE_CACHE = 'bq.v1.cloud.profile';
 const PUZZLE_CACHE = 'bq.v2.cloud.puzzles';
 /** Supabase returns at most 1000 rows per request. */
@@ -138,7 +141,7 @@ export class SupabaseBackend implements Backend {
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey, {
-      auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+      auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, flowType: 'pkce' },
     });
   }
 
@@ -194,6 +197,35 @@ export class SupabaseBackend implements Backend {
     if (error) throw new BackendError(error.code === 'invalid_credentials' ? 'Email or password is wrong' : isOffline(error) ? OFFLINE : error.message);
     return this.loadProfile(data.user.id, data.user.email ?? '');
   }
+
+  /** The link's code works once, so a retry with a different password must not send it again. */
+  private usedResetCode: string | null = null;
+
+  readonly passwordReset: PasswordReset = {
+    request: async (email) => {
+      const problem = validateEmail(email);
+      if (problem) throw new BackendError(problem);
+      const { error } = await this.db.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: RESET_LINK });
+      if (error?.code === 'over_email_send_rate_limit') throw new BackendError('Too many emails were sent. Wait an hour and try again.');
+      if (error?.code === 'email_address_not_authorized') throw new BackendError('This server can\u2019t send email to that address yet.');
+      fail(error);
+    },
+    finish: async (code, newPassword) => {
+      const problem = validatePassword(newPassword);
+      if (problem) throw new BackendError(problem);
+      if (this.usedResetCode !== code) {
+        const { error } = await this.db.auth.exchangeCodeForSession(code);
+        if (error) throw new BackendError(isOffline(error) ? OFFLINE : 'This link has expired or was opened on another phone. Ask for a new one.');
+        this.usedResetCode = code;
+      }
+      const { data, error } = await this.db.auth.updateUser({ password: newPassword });
+      // Choosing the password they already had is fine: it works either way.
+      if (error && error.code !== 'same_password') fail(error);
+      const user = data.user ?? (await this.db.auth.getSession()).data.session?.user;
+      if (!user) throw new BackendError('Please sign in');
+      return this.loadProfile(user.id, user.email ?? '');
+    },
+  };
 
   async signOut(): Promise<void> {
     // 'local' signs out this phone only, and works without a connection.

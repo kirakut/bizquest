@@ -56,7 +56,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Start Supabase
-        run: npx supabase start -x studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+        run: npx supabase start -x studio,realtime,storage-api,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor
       - name: Accounts, scores, duels and content feed
         run: |
           eval "$(npx supabase status -o env)"

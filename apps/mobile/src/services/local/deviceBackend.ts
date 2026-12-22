@@ -61,6 +61,7 @@ async function hashPassword(password: string, salt: string): Promise<string> {
 export class DeviceBackend implements Backend {
   readonly name = 'On this phone';
   readonly online = null;
+  readonly passwordReset = null;
 
   async puzzles(): Promise<AnyPuzzle[]> {
     return PUZZLE_BANK;

@@ -7,14 +7,14 @@ import { TestTools } from '../components/TestTools';
 import { Button, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
 import { env } from '../config/env';
 import { colors, space } from '../config/theme';
-import { GUEST_GAMES } from '../services/guest';
+import { backend } from '../services';
+import { GUEST_GAMES, resetGuest } from '../services/guest';
 import { useGuest } from '../state/guest';
 import { useSession } from '../state/session';
 
 export default function LoginScreen() {
   const { signIn, signUp } = useSession();
-  const [guestVersion, setGuestVersion] = useState(0);
-  const guest = useGuest(guestVersion);
+  const guest = useGuest();
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,20 +23,33 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [region, setRegion] = useState<RegionCode>('AU');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit() {
+  async function run(action: () => Promise<void>) {
     setError(null);
+    setNotice(null);
     setBusy(true);
     try {
-      if (mode === 'signin') await signIn(email, password);
-      else await signUp({ email, password, phone, username, region });
+      await action();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
       setBusy(false);
     }
   }
+
+  const submit = () => run(() => (mode === 'signin' ? signIn(email, password) : signUp({ email, password, phone, username, region })));
+  const forgot = () =>
+    run(async () => {
+      await backend.passwordReset?.request(email);
+      setNotice(`If ${email.trim()} has an account, a link is on its way. Open it on this phone.`);
+    });
+  const playMore = () =>
+    run(async () => {
+      await resetGuest();
+      router.push('/play/practice');
+    });
 
   return (
     <Screen>
@@ -54,11 +67,14 @@ export default function LoginScreen() {
           {guest.points > 0 ? <Text style={styles.footer}>You have {guest.points} points. Create an account to keep them.</Text> : null}
         </View>
       ) : guest ? (
-        <Text style={styles.tagline}>
-          You&apos;ve played your {GUEST_GAMES} free games. Create a free account to keep playing{guest.points > 0 ? ` and keep your ${guest.points} points` : ''}.
-        </Text>
+        <View style={{ gap: space(2) }}>
+          <Text style={styles.tagline}>
+            You&apos;ve played your {GUEST_GAMES} free games. Create a free account to keep playing{guest.points > 0 ? ` and keep your ${guest.points} points` : ''}.
+          </Text>
+          {env.testTools ? <Button label={`Play ${GUEST_GAMES} more without an account (test build)`} kind="secondary" onPress={playMore} busy={busy} /> : null}
+        </View>
       ) : null}
-      {env.testTools ? <TestTools region={region} onGuestReset={() => setGuestVersion((v) => v + 1)} /> : null}
+      {env.testTools ? <TestTools region={region} /> : null}
       <Card>
         <View style={styles.tabs}>
           <Chip label="Create account" selected={mode === 'signup'} onPress={() => setMode('signup')} />
@@ -83,6 +99,8 @@ export default function LoginScreen() {
         ) : null}
         <ErrorText>{error}</ErrorText>
         <Button label={mode === 'signin' ? 'Sign in' : 'Create account'} onPress={submit} busy={busy} />
+        {notice ? <Text style={styles.label}>{notice}</Text> : null}
+        {mode === 'signin' && backend.passwordReset ? <Button label="Forgot password?" kind="ghost" onPress={forgot} disabled={busy} /> : null}
       </Card>
       <Text style={styles.footer}>
         {env.backend === 'device'

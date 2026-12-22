@@ -33,6 +33,7 @@ function RootNavigator() {
       {/* Guests can use these too. They come last so the app still opens on Home or sign-in. */}
       <Stack.Screen name="play/practice" options={{ title: 'Choose your game' }} />
       <Stack.Screen name="play/[game]" options={{ title: '' }} />
+      <Stack.Screen name="reset-password" options={{ title: 'New password' }} />
       <Stack.Screen name="region" options={{ title: 'Region of interest' }} />
     </Stack>
   );
