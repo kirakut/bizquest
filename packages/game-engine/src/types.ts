@@ -87,6 +87,8 @@ export interface GamePlugin<TPuzzle extends PuzzleBase, TState extends GameState
   useHint(state: TState, puzzle: TPuzzle): { state: TState; hint: string | null };
   /** Points for a finished game. Must be deterministic so the server can re-check it. */
   score(state: TState, puzzle: TPuzzle): ScoreBreakdown;
+  /** The moves made, as text, in order. The server replays these to work out the points. */
+  log(state: TState): string[];
   /** Basic shape checks used by the content validator and the admin tool. */
   validatePuzzle(puzzle: TPuzzle): string[];
 }

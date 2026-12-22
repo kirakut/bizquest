@@ -69,12 +69,14 @@ export interface PuzzleFilter {
   sector?: Sector;
 }
 
-/** Puzzle-shaped things with an answer length (word games). */
-type Sized = PuzzleBase & { answer: string };
+/** Word length only means something in BizWord; other games ignore that choice. */
+function lengthMatches(p: PuzzleBase, length: number | undefined): boolean {
+  return length === undefined || p.gameType !== 'bizword' || (p as PuzzleBase & { answer: string }).answer.length === length;
+}
 
-export function matchesFilter(p: Sized, f: PuzzleFilter): boolean {
+export function matchesFilter(p: PuzzleBase, f: PuzzleFilter): boolean {
   return (
-    (f.length === undefined || p.answer.length === f.length) &&
+    lengthMatches(p, f.length) &&
     (f.difficulty === undefined || p.difficulty === f.difficulty) &&
     (f.category === undefined || p.category === f.category) &&
     (f.sector === undefined || p.sector === f.sector)
@@ -89,11 +91,11 @@ export interface PracticePick<T> {
 
 /**
  * A practice puzzle in the region of interest that matches the chosen length
- * length, difficulty, category and sector, preferring ones not played yet.
+ * difficulty, category and sector, preferring ones not played yet.
  * If none match, drops choices one at a time (difficulty, sector, length,
  * category) until something matches, and says so.
  */
-export function practicePuzzle<T extends Sized>(
+export function practicePuzzle<T extends PuzzleBase>(
   all: T[],
   scope: Scope,
   filter: PuzzleFilter,
@@ -118,6 +120,6 @@ export function practicePuzzle<T extends Sized>(
 }
 
 /** How many puzzles match, for showing "12 puzzles" next to the choices. */
-export function countMatching<T extends Sized>(all: T[], scope: Scope, filter: PuzzleFilter): number {
+export function countMatching<T extends PuzzleBase>(all: T[], scope: Scope, filter: PuzzleFilter): number {
   return puzzlesForScope(all, scope).filter((p) => matchesFilter(p, filter)).length;
 }

@@ -1,6 +1,6 @@
 import { CATEGORIES, REGIONS, SECTORS, allHints, type RegionCode } from '@bizquest/game-engine';
 
-import { problems, toRow, type Content } from './db';
+import { problems, toRow, wrongOptions, type Content, type Payload } from './db';
 
 export const DIFFICULTIES = [
   { code: 'easy', name: 'Simple' },
@@ -16,14 +16,8 @@ export const REGION_OPTIONS: { code: RegionCode; name: string }[] = [
 /** Edits a puzzle or a draft. Problems show as you type. */
 export function ContentForm({ value, onChange }: { value: Content; onChange: (c: Content) => void }) {
   const set = (patch: Partial<Content>) => onChange({ ...value, ...patch });
-  const setPayload = (patch: Partial<Content['payload']>) => set({ payload: { ...value.payload, ...patch } });
-  const { answer, hints } = value.payload;
-  const issues = answer ? problems(value) : [];
-  const row = toRow(value);
-  const total = row.payload.hints.length;
-  const automatic = answer
-    ? allHints({ id: 'x', gameType: 'bizword', ...row, answer: row.payload.answer, hints: row.payload.hints }).slice(total)
-    : [];
+  const started = !!(value.payload.answer || value.payload.question || value.payload.words);
+  const issues = started ? problems(value) : [];
 
   function toggleRegion(code: RegionCode) {
     // "Everywhere" already includes every country, so it stands alone.
@@ -34,11 +28,8 @@ export function ContentForm({ value, onChange }: { value: Content; onChange: (c:
 
   return (
     <div className="form">
+      <GameFields value={value} onChange={(patch) => set({ payload: { ...value.payload, ...patch } })} />
       <div className="grid">
-        <label>
-          Answer
-          <input className="answer" value={answer} maxLength={8} onChange={(e) => setPayload({ answer: e.target.value.toUpperCase() })} />
-        </label>
         <label>
           Category
           <select value={value.category} onChange={(e) => set({ category: e.target.value as Content['category'] })}>
@@ -74,16 +65,6 @@ export function ContentForm({ value, onChange }: { value: Content; onChange: (c:
         ))}
       </fieldset>
       <label>
-        Hints, one per line, vague first
-        <textarea rows={Math.max(3, hints.length)} value={hints.join('\n')} onChange={(e) => setPayload({ hints: e.target.value.split('\n') })} />
-      </label>
-      {automatic.length ? (
-        <details>
-          <summary>{automatic.length} more hints are added automatically</summary>
-          <ol start={total + 1}>{automatic.map((h) => <li key={h}>{h}</li>)}</ol>
-        </details>
-      ) : null}
-      <label>
         Fact shown after the round
         <textarea rows={3} value={value.fact} onChange={(e) => set({ fact: e.target.value })} />
       </label>
@@ -96,4 +77,92 @@ export function ContentForm({ value, onChange }: { value: Content; onChange: (c:
       ) : null}
     </div>
   );
+}
+
+function Lines({ title, value, rows, onChange }: { title: string; value: string[]; rows: number; onChange: (lines: string[]) => void }) {
+  return (
+    <label>
+      {title}
+      <textarea rows={Math.max(rows, value.length)} value={value.join('\n')} onChange={(e) => onChange(e.target.value.split('\n'))} />
+    </label>
+  );
+}
+
+/** The fields that only one game has. */
+function GameFields({ value, onChange }: { value: Content; onChange: (patch: Partial<Payload>) => void }) {
+  const p = value.payload;
+  const answer = p.answer ?? '';
+  const wrong = wrongOptions(p);
+  const setAnswer = (next: string) => onChange({ answer: next, options: [next, ...wrong] });
+  const setWrong = (lines: string[]) => onChange({ options: [answer, ...lines] });
+
+  switch (value.game_type) {
+    case 'bizword': {
+      const row = toRow(value);
+      const hints = row.payload.hints!;
+      const automatic = answer
+        ? allHints({ id: 'x', gameType: 'bizword', ...row, answer: row.payload.answer!, hints }).slice(hints.length)
+        : [];
+      return (
+        <>
+          <label>
+            Answer
+            <input className="answer" value={answer} maxLength={8} onChange={(e) => onChange({ answer: e.target.value.toUpperCase() })} />
+          </label>
+          <Lines title="Hints, one per line, vague first" value={p.hints ?? []} rows={3} onChange={(hints) => onChange({ hints })} />
+          {automatic.length ? (
+            <details>
+              <summary>{automatic.length} more hints are added automatically</summary>
+              <ol start={hints.length + 1}>{automatic.map((h) => <li key={h}>{h}</li>)}</ol>
+            </details>
+          ) : null}
+        </>
+      );
+    }
+    case 'quiz':
+      return (
+        <>
+          <label>
+            Question
+            <textarea rows={2} value={p.question ?? ''} onChange={(e) => onChange({ question: e.target.value })} />
+          </label>
+          <label>
+            Right answer
+            <input value={answer} onChange={(e) => setAnswer(e.target.value)} />
+          </label>
+          <Lines title="Three wrong answers, one per line" value={wrong} rows={3} onChange={setWrong} />
+        </>
+      );
+    case 'logos':
+      return (
+        <>
+          <label>
+            Company
+            <input value={answer} onChange={(e) => setAnswer(e.target.value)} />
+          </label>
+          <Lines title="Five other companies, one per line" value={wrong} rows={5} onChange={setWrong} />
+          <Lines title="Three clues about the logo, one per line, vague first" value={p.clues ?? []} rows={3} onChange={(clues) => onChange({ clues })} />
+          <fieldset>
+            <legend>Brand colours, 2 to 4</legend>
+            {(p.colors ?? []).map((c, i) => (
+              <input
+                key={i}
+                type="color"
+                aria-label={`Colour ${i + 1}`}
+                value={c}
+                onChange={(e) => onChange({ colors: p.colors!.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)) })}
+              />
+            ))}
+            {(p.colors ?? []).length < 4 ? (
+              <button type="button" className="ghost small" onClick={() => onChange({ colors: [...(p.colors ?? []), '#888888'] })}>Add</button>
+            ) : null}
+            {(p.colors ?? []).length > 2 ? (
+              <button type="button" className="ghost small" onClick={() => onChange({ colors: p.colors!.slice(0, -1) })}>Remove last</button>
+            ) : null}
+          </fieldset>
+        </>
+      );
+    case 'gridswap':
+      return <p className="muted">Words: {p.words?.join(', ')}. Grids are made by a script so the words cross. You can edit the fact and the labels here.</p>;
+  }
 }

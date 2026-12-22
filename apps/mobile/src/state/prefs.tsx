@@ -32,10 +32,9 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const home = user && user.region !== 'GLOBAL' ? countryScope(user.region as CountryCode) : { kind: 'world' as const };
   const [prefs, setPrefs] = useState<Prefs>({ scope: home, filter: {} });
-  const key = user ? `bq.v1.prefs.${user.id}` : null;
+  const key = `bq.v1.prefs.${user?.id ?? 'guest'}`;
 
   useEffect(() => {
-    if (!key) return;
     AsyncStorage.getItem(key)
       .then((raw) => {
         const stored: StoredPrefs = raw ? JSON.parse(raw) : {};
@@ -52,10 +51,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const save = useCallback(
     (next: Prefs) => {
       setPrefs(next);
-      if (key) {
-        const stored: StoredPrefs = { scope: scopeKey(next.scope), ...next.filter };
-        AsyncStorage.setItem(key, JSON.stringify(stored)).catch(() => undefined);
-      }
+      const stored: StoredPrefs = { scope: scopeKey(next.scope), ...next.filter };
+      AsyncStorage.setItem(key, JSON.stringify(stored)).catch(() => undefined);
     },
     [key],
   );

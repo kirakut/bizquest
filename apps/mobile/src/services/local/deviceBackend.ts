@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { BIZWORD_PUZZLES, dailyPuzzle, dayKey, validateEmail, validatePassword, validatePhone, validateUsername, type BizWordPuzzle, type RegionCode, type Scope } from '@bizquest/game-engine';
+import { PUZZLE_BANK, dailyPuzzle, dayKey, validateEmail, validatePassword, validatePhone, validateUsername, type AnyPuzzle, type GameType, type RegionCode, type Scope } from '@bizquest/game-engine';
 
 import { computeStats } from '../stats';
 import {
@@ -62,12 +62,12 @@ export class DeviceBackend implements Backend {
   readonly name = 'On this phone';
   readonly online = null;
 
-  async puzzles(): Promise<BizWordPuzzle[]> {
-    return BIZWORD_PUZZLES;
+  async puzzles(): Promise<AnyPuzzle[]> {
+    return PUZZLE_BANK;
   }
 
-  async dailyPuzzle(scope: Scope, day: string): Promise<BizWordPuzzle> {
-    return dailyPuzzle(BIZWORD_PUZZLES, scope, day);
+  async dailyPuzzle(gameType: GameType, scope: Scope, day: string): Promise<AnyPuzzle> {
+    return dailyPuzzle(PUZZLE_BANK.filter((p) => p.gameType === gameType), scope, day);
   }
 
   private async users(): Promise<StoredUser[]> {
@@ -152,20 +152,20 @@ export class DeviceBackend implements Backend {
     return (await this.allResults()).filter((r) => r.userId === me.id);
   }
 
-  async recordResult({ words, ...input }: GameResultInput): Promise<GameResult> {
+  async recordResult({ moves, ...input }: GameResultInput): Promise<GameResult> {
     const me = await this.requireUser();
     const all = await this.allResults();
     if (input.mode === 'daily' && all.some((r) => r.userId === me.id && r.mode === 'daily' && r.dayKey === input.dayKey && r.gameType === input.gameType)) {
       throw new BackendError('Today\u2019s puzzle is already played');
     }
-    const result: GameResult = { ...input, guesses: words.length, id: Crypto.randomUUID(), userId: me.id, region: me.region, createdAt: Date.now() };
+    const result: GameResult = { ...input, guesses: moves.length, id: Crypto.randomUUID(), userId: me.id, region: me.region, createdAt: Date.now() };
     all.push(result);
     await writeJson(KEYS.results, all);
     return result;
   }
 
-  async dailyResult(day: string, gameType: string): Promise<GameResult | null> {
-    return (await this.myResults()).find((r) => r.mode === 'daily' && r.dayKey === day && r.gameType === gameType) ?? null;
+  async dailyResults(day: string): Promise<GameResult[]> {
+    return (await this.myResults()).filter((r) => r.mode === 'daily' && r.dayKey === day);
   }
 
   async playedPuzzleIds(gameType: string): Promise<Set<string>> {

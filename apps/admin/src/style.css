@@ -43,3 +43,5 @@ th { font-size: 13px; color: var(--muted); border-top: 0; }
 .reports summary { font-weight: 700; cursor: pointer; }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+input[type='color'] { width: 56px; height: 40px; padding: 4px; }
+td select { max-width: 360px; }

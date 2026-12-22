@@ -15,14 +15,14 @@ import { useUser } from '../state/session';
 export default function HomeScreen() {
   const user = useUser();
   const [stats, setStats] = useState<PlayerStats | null>(null);
-  const [daily, setDaily] = useState<GameResult | null>(null);
+  const [daily, setDaily] = useState<GameResult[]>([]);
   const region = REGIONS.find((r) => r.code === user.region);
   const { scope } = usePrefs();
 
   useFocusEffect(
     useCallback(() => {
       backend.stats().then(setStats).catch(() => undefined);
-      backend.dailyResult(dayKey(new Date(), user.region), 'bizword').then(setDaily).catch(() => undefined);
+      backend.dailyResults(dayKey(new Date(), user.region)).then(setDaily).catch(() => undefined);
     }, [user.region]),
   );
 
@@ -49,19 +49,24 @@ export default function HomeScreen() {
 
       <Card style={{ backgroundColor: colors.navy, borderColor: colors.navy }}>
         <ScopeRow scope={scope} light />
-        <Text style={[styles.dailyLabel, { marginTop: space(2) }]}>TODAY&apos;S BIZWORD</Text>
-        {daily ? (
-          <Text style={styles.dailyText}>
-            {daily.won ? `Solved in ${daily.guesses} for ${daily.points} points.` : 'Not solved today.'} New puzzle tomorrow.
-          </Text>
-        ) : (
-          <Text style={styles.dailyText}>Everyone who picked {scopeLabel(scope).replace(/^\S+\s/, '')} gets the same puzzle today.</Text>
-        )}
-        <Button
-          kind="secondary"
-          label={daily ? 'See today\u2019s result' : 'Play today\u2019s puzzle'}
-          onPress={() => router.push({ pathname: '/play/bizword', params: { mode: 'daily' } })}
-        />
+        <Text style={[styles.dailyLabel, { marginTop: space(2) }]}>TODAY&apos;S PUZZLES</Text>
+        <Text style={styles.dailyText}>Everyone who picked {scopeLabel(scope).replace(/^\S+\s/, '')} gets the same four today.</Text>
+        {GAME_CATALOG.map((g) => {
+          const done = daily.find((r) => r.gameType === g.id);
+          return (
+            <Pressable
+              key={g.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Today's ${g.name}, ${done ? `${done.points} points` : 'not played yet'}`}
+              onPress={() => router.push({ pathname: '/play/[game]', params: { game: g.id, mode: 'daily' } })}
+              style={({ pressed }) => [styles.dailyRow, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={{ fontSize: 22 }}>{g.emoji}</Text>
+              <Text style={styles.dailyName}>{g.name}</Text>
+              <Text style={done ? styles.dailyDone : styles.dailyPlay}>{done ? `${done.won ? '\u2713 ' : ''}${done.points} pts` : 'Play'}</Text>
+            </Pressable>
+          );
+        })}
       </Card>
 
       <View style={styles.row}>
@@ -74,18 +79,24 @@ export default function HomeScreen() {
       </View>
       <Button kind="ghost" label="Leaderboard" onPress={() => router.push('/leaderboard')} />
 
-      <Title>Games</Title>
+      <Title>Practice a game</Title>
       {GAME_CATALOG.map((g) => (
-        <Card key={g.id} style={!g.available ? { opacity: 0.55 } : undefined}>
-          <View style={styles.row}>
-            <Text style={{ fontSize: 28 }}>{g.emoji}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.gameName}>{g.name}</Text>
-              <Body muted>{g.blurb}</Body>
+        <Pressable
+          key={g.id}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/play/practice', params: { game: g.id } })}
+          style={({ pressed }) => pressed && { opacity: 0.8 }}
+        >
+          <Card>
+            <View style={styles.row}>
+              <Text style={{ fontSize: 28 }}>{g.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.gameName}>{g.name}</Text>
+                <Body muted>{g.blurb}</Body>
+              </View>
             </View>
-            <Text style={g.available ? styles.badgeLive : styles.badgeSoon}>{g.available ? 'Live' : 'Soon'}</Text>
-          </View>
-        </Card>
+          </Card>
+        </Pressable>
       ))}
 
       <Text style={styles.envNote}>
@@ -126,7 +137,17 @@ const styles = StyleSheet.create({
   dailyText: { color: colors.white, fontSize: 16, marginBottom: space(2) },
   row: { flexDirection: 'row', gap: space(3), alignItems: 'center' },
   gameName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  badgeLive: { color: colors.correct, fontWeight: '800', fontSize: 12 },
-  badgeSoon: { color: colors.muted, fontWeight: '800', fontSize: 12 },
+  dailyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(3),
+    minHeight: 48,
+    paddingHorizontal: space(3),
+    backgroundColor: colors.navySoft,
+    borderRadius: radius.md,
+  },
+  dailyName: { flex: 1, color: colors.white, fontSize: 16, fontWeight: '700' },
+  dailyPlay: { color: colors.gold, fontSize: 15, fontWeight: '800' },
+  dailyDone: { color: colors.white, fontSize: 15, fontWeight: '700' },
   envNote: { textAlign: 'center', color: colors.muted, fontSize: 11, marginTop: space(4) },
 });

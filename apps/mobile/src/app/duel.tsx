@@ -11,12 +11,15 @@ import {
   startMatch,
   submitTurn,
   validateUsername,
-  type BizWordPuzzle,
+  solutionText,
+  type AnyPuzzle,
+  type GameType,
   type Match,
   type MatchMode,
 } from '@bizquest/game-engine';
 
-import { BizWordBoard, type BizWordOutcome } from '../components/BizWordBoard';
+import type { Outcome } from '../components/boardKit';
+import { GameBoard } from '../components/GameBoard';
 import { GamePicker, PuzzleFilters, ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Title } from '../components/ui';
 import { colors, space } from '../config/theme';
@@ -34,15 +37,15 @@ type Phase = 'setup' | 'handoff' | 'playing' | 'over';
 
 export default function DuelScreen() {
   const user = useUser();
-  const puzzles = usePuzzles();
   const { scope, filter, setFilter } = usePrefs();
   const [names, setNames] = useState<string[]>([user.username, '']);
   const [mode, setMode] = useState<MatchMode>('compete');
-  const [gameType, setGameType] = useState('bizword');
+  const [gameType, setGameType] = useState<GameType>('bizword');
+  const puzzles = usePuzzles(gameType);
   const [match, setMatch] = useState<Match | null>(null);
   const [phase, setPhase] = useState<Phase>('setup');
   const [error, setError] = useState<string | null>(null);
-  const [puzzle, setPuzzle] = useState<BizWordPuzzle | null>(null);
+  const [puzzle, setPuzzle] = useState<AnyPuzzle | null>(null);
   /** Who is holding the phone right now. Stays set after their turn so they can read the fact card. */
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -67,23 +70,14 @@ export default function DuelScreen() {
   }
 
   const onFinished = useCallback(
-    ({ state, score }: BizWordOutcome) => {
+    (outcome: Outcome) => {
       if (!match || !activeId) return;
       if (activeId === user.id) {
         backend
-          .recordResult({
-            gameType: match.gameType,
-            puzzleId: match.puzzleId,
-            mode: 'duel',
-            won: state.status === 'won',
-            words: state.guesses.map((g) => g.word),
-            hintsUsed: state.hintsUsed,
-            points: score.total,
-            durationMs: (state.finishedAt ?? Date.now()) - state.startedAt,
-          })
+          .recordResult({ ...outcome, mode: 'duel' })
           .catch(() => undefined);
       }
-      setMatch(submitTurn(match, activeId, score.total));
+      setMatch(submitTurn(match, activeId, outcome.points));
     },
     [match, activeId, user.id],
   );
@@ -105,12 +99,12 @@ export default function DuelScreen() {
         ) : null}
         <Card>
           <Title>Game</Title>
-          <GamePicker value={gameType} onChange={setGameType} onUnavailable={(name) => setError(`${name} is coming soon`)} />
+          <GamePicker value={gameType} onChange={setGameType} />
         </Card>
         <ScopeRow scope={scope} />
         <Card>
           <Title>Puzzle</Title>
-          <PuzzleFilters scope={scope} filter={filter} onChange={setFilter} />
+          <PuzzleFilters game={gameType} scope={scope} filter={filter} onChange={setFilter} />
         </Card>
         <Card>
           <Title>How to play</Title>
@@ -166,7 +160,7 @@ export default function DuelScreen() {
               <Text style={styles.resultPts}>{p.points ?? '-'}</Text>
             </View>
           ))}
-          <Body muted>The word was {puzzle.answer}.</Body>
+          <Body muted>The answer was {solutionText(puzzle)}.</Body>
         </Card>
         <Button
           label="New duel"
@@ -208,7 +202,7 @@ export default function DuelScreen() {
   return (
     <Screen>
       <Text style={styles.turn}>{player.name}&apos;s turn</Text>
-      <BizWordBoard key={player.id} puzzle={puzzle} onFinished={onFinished} onQuit={cancel} />
+      <GameBoard key={player.id} puzzle={puzzle} onFinished={onFinished} onQuit={cancel} />
       {turnDone ? (
         <Button
           label={match.status === 'finished' ? 'See results' : 'Next player'}

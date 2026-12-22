@@ -12,8 +12,11 @@ on:
         type: choice
         options: ['', IN, AU, US, GB, GLOBAL]
       count:
-        description: Drafts per region (1 to 20)
+        description: BizWord drafts per region (0 to 20)
         default: '6'
+      questions:
+        description: Quiz drafts per region (0 to 20)
+        default: '4'
 
 permissions:
   contents: read
@@ -32,6 +35,7 @@ jobs:
       FEED_MODEL: ${{ vars.FEED_MODEL }}
       REGION: ${{ inputs.region }}
       COUNT: ${{ inputs.count || '6' }}
+      QUESTIONS: ${{ inputs.questions || '4' }}
     steps:
       - name: Check set-up
         id: setup
@@ -54,7 +58,7 @@ jobs:
         name: Draft and schedule
         env:
           REPORT_FILE: ${{ github.workspace }}/feed-report.md
-        run: npm run feed -- --count "$COUNT" ${REGION:+--region "$REGION"}
+        run: npm run feed -- --count "$COUNT" --questions "$QUESTIONS" ${REGION:+--region "$REGION"}
 
       # GitHub emails you about this. Counts only: the repository may be public,
       # so answers and the full report stay in the admin page.

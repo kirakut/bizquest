@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { MAX_PLAYERS, type MatchMode } from '@bizquest/game-engine';
+import { MAX_PLAYERS, solutionText, type GameType, type MatchMode } from '@bizquest/game-engine';
 
-import { BizWordBoard, type BizWordOutcome } from '../components/BizWordBoard';
-import { PuzzleFilters, ScopeRow } from '../components/Pickers';
+import type { Outcome } from '../components/boardKit';
+import { GameBoard } from '../components/GameBoard';
+import { GamePicker, PuzzleFilters, ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Title } from '../components/ui';
 import { colors, space } from '../config/theme';
 import { backend, type OnlineMatch } from '../services';
@@ -21,12 +22,13 @@ const POLL_MS = 3000;
 export default function OnlineDuelScreen() {
   const user = useUser();
   const { scope, filter, setFilter } = usePrefs();
+  const [gameType, setGameType] = useState<GameType>('bizword');
   const [mode, setMode] = useState<MatchMode>('compete');
   const [code, setCode] = useState('');
   const [match, setMatch] = useState<OnlineMatch | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [unsent, setUnsent] = useState<BizWordOutcome | null>(null);
+  const [unsent, setUnsent] = useState<Outcome | null>(null);
   /** True once you leave your own fact card to look at the scores. */
   const [seenFact, setSeenFact] = useState(false);
 
@@ -67,12 +69,12 @@ export default function OnlineDuelScreen() {
   }, []);
 
   const submit = useCallback(
-    async (outcome: BizWordOutcome) => {
+    async (outcome: Outcome) => {
       if (!online || !matchId) return;
       setUnsent(null);
       setError(null);
       try {
-        setMatch(await online.submit(matchId, outcome.state.guesses.map((g) => g.word), outcome.state.hintsUsed));
+        setMatch(await online.submit(matchId, outcome.moves, outcome.hintsUsed));
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not send your score');
         setUnsent(outcome);
@@ -108,17 +110,18 @@ export default function OnlineDuelScreen() {
         </Card>
         <Card>
           <Title>Or start a duel</Title>
+          <GamePicker value={gameType} onChange={setGameType} />
           <View style={styles.wrap}>
             <Chip label="Compete" selected={mode === 'compete'} onPress={() => setMode('compete')} />
             <Chip label="Team up" selected={mode === 'collaborate'} onPress={() => setMode('collaborate')} />
           </View>
           <Body muted>{mode === 'compete' ? 'Same puzzle, highest points wins.' : 'Same puzzle, your points add up to a team score.'}</Body>
-          <Button label="Create a duel" busy={busy} onPress={() => run(() => online.create(mode, scope, filter))} />
+          <Button label="Create a duel" busy={busy} onPress={() => run(() => online.create(gameType, mode, scope, filter))} />
         </Card>
         <ScopeRow scope={scope} />
         <Card>
           <Title>Puzzle for your duel</Title>
-          <PuzzleFilters scope={scope} filter={filter} onChange={setFilter} />
+          <PuzzleFilters game={gameType} scope={scope} filter={filter} onChange={setFilter} />
         </Card>
         <Button kind="ghost" label="Play on one phone instead" onPress={() => router.replace('/duel')} />
       </Screen>
@@ -181,7 +184,7 @@ export default function OnlineDuelScreen() {
   if (puzzle && !seenFact && !me?.forfeited) {
     return (
       <Screen>
-        <BizWordBoard puzzle={puzzle} onFinished={submit} onQuit={leave} />
+        <GameBoard puzzle={puzzle} onFinished={submit} onQuit={leave} />
         <ErrorText>{error}</ErrorText>
         {unsent ? <Button label="Send my score again" onPress={() => submit(unsent)} /> : null}
         {me?.done ? <Button label="See scores" onPress={() => setSeenFact(true)} /> : null}
@@ -205,7 +208,7 @@ export default function OnlineDuelScreen() {
             <Text style={styles.points}>{p.forfeited ? 'Left' : p.done ? (p.points ?? '-') : 'Playing'}</Text>
           </View>
         ))}
-        {finished && puzzle ? <Body muted>The word was {puzzle.answer}.</Body> : null}
+        {finished && puzzle ? <Body muted>The answer was {solutionText(puzzle)}.</Body> : null}
         {!finished ? <Body muted>Anyone who hasn&apos;t finished 30 minutes after the start is counted out.</Body> : null}
       </Card>
       <ErrorText>{error}</ErrorText>

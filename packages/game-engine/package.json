@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "validate-content": "tsx scripts/validate-content.ts",
-    "export-seed": "tsx scripts/export-seed.ts"
+    "export-seed": "tsx scripts/export-seed.ts",
+    "generate-grids": "tsx scripts/generate-grids.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

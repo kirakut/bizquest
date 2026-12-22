@@ -22,17 +22,18 @@ function RootNavigator() {
     >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" options={{ title: 'BizQuest' }} />
-        <Stack.Screen name="play/bizword" options={{ title: 'BizWord' }} />
-        <Stack.Screen name="play/practice" options={{ title: 'Choose your game' }} />
-        <Stack.Screen name="region" options={{ title: 'Region of interest' }} />
         <Stack.Screen name="duel" options={{ title: 'Duel' }} />
         <Stack.Screen name="duel-online" options={{ title: 'Online duel' }} />
         <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ headerShown: false, title: 'BizQuest' }} />
       </Stack.Protected>
+      {/* Guests can use these too. They come last so the app still opens on Home or sign-in. */}
+      <Stack.Screen name="play/practice" options={{ title: 'Choose your game' }} />
+      <Stack.Screen name="play/[game]" options={{ title: '' }} />
+      <Stack.Screen name="region" options={{ title: 'Region of interest' }} />
     </Stack>
   );
 }
