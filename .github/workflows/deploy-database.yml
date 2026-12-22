@@ -76,35 +76,41 @@ jobs:
                   elif test.returncode:
                       bad("SUPABASE_DB_URL", "couldn't connect to the database. Is the project paused?")
                   else:
-                      print("SUPABASE_DB_URL works")
+                      print(f"SUPABASE_DB_URL works, project {ref}")
 
           # The project address and its two keys
           raw = env["SUPABASE_URL"]
           url = raw.strip().rstrip("/")
           where = f"SUPABASE_URL ({env['URL_TAB']} tab)"
           found = re.fullmatch(r"https://([a-z0-9]+)\.supabase\.co", url)
-          if not found:
-              bad(where, "it must look like https://PROJECT.supabase.co, with nothing after .co" if url else "it is missing")
+          if not url:
+              bad(where, "it is missing")
+          elif not found:
+              # A common slip: the address of a dashboard page instead of the project's own.
+              page = re.search(r"/project/([a-z0-9]+)", url)
+              bad(where, "it must look like https://PROJECT.supabase.co, with nothing after .co" + (f". It is a dashboard page for project {page[1]}" if page else ""))
           else:
               if raw != url:
                   bad(where, "remove the space, line break or slash at the end")
               if ref and found[1] != ref:
                   bad(where, f"it is for project {found[1]}, but SUPABASE_DB_URL is for {ref}")
 
-              def key_works(name, path, tab):
-                  key = env[name]
-                  if not key:
-                      return bad(name, "it is missing")
-                  if key != key.strip():
-                      return bad(f"{name} ({tab} tab)", "there is a space or line break before or after it")
-                  try:
-                      urllib.request.urlopen(urllib.request.Request(url + path, headers={"apikey": key, "User-Agent": "settings-check"}), timeout=20)
-                      print(f"{name} works")
-                  except urllib.error.HTTPError as e:
-                      bad(f"{name} ({tab} tab)", f"project {found[1]} doesn't accept it (error {e.code})")
-                  except (urllib.error.URLError, ValueError):
-                      bad(where, "couldn't reach the project")
+          def key_works(name, path, tab):
+              key = env[name]
+              if not key:
+                  return bad(name, "it is missing")
+              if key != key.strip():
+                  return bad(f"{name} ({tab} tab)", "there is a space or line break before or after it")
+              try:
+                  urllib.request.urlopen(urllib.request.Request(f"https://{ref}.supabase.co{path}", headers={"apikey": key, "User-Agent": "settings-check"}), timeout=20)
+                  print(f"{name} works")
+              except urllib.error.HTTPError as e:
+                  bad(f"{name} ({tab} tab)", f"project {ref} doesn't accept it (error {e.code})")
+              except (urllib.error.URLError, ValueError):
+                  bad(name, f"couldn't reach project {ref} to try it")
 
+          # The database decides which project the keys must belong to.
+          if ref:
               key_works("SUPABASE_PUBLISHABLE_KEY", "/auth/v1/settings", env["PUBLISHABLE_TAB"])
               key_works("SUPABASE_SECRET_KEY", "/rest/v1/", "Secrets")
 
