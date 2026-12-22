@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { REGIONS, type RegionCode } from '@bizquest/game-engine';
 
+import { TestTools } from '../components/TestTools';
 import { Button, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
 import { env } from '../config/env';
 import { colors, space } from '../config/theme';
@@ -12,10 +13,12 @@ import { useSession } from '../state/session';
 
 export default function LoginScreen() {
   const { signIn, signUp } = useSession();
-  const guest = useGuest();
+  const [guestVersion, setGuestVersion] = useState(0);
+  const guest = useGuest(guestVersion);
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [phone, setPhone] = useState('');
   const [username, setUsername] = useState('');
   const [region, setRegion] = useState<RegionCode>('AU');
@@ -55,13 +58,17 @@ export default function LoginScreen() {
           You&apos;ve played your {GUEST_GAMES} free games. Create a free account to keep playing{guest.points > 0 ? ` and keep your ${guest.points} points` : ''}.
         </Text>
       ) : null}
+      {env.testTools ? <TestTools region={region} onGuestReset={() => setGuestVersion((v) => v + 1)} /> : null}
       <Card>
         <View style={styles.tabs}>
           <Chip label="Create account" selected={mode === 'signup'} onPress={() => setMode('signup')} />
           <Chip label="Sign in" selected={mode === 'signin'} onPress={() => setMode('signin')} />
         </View>
         <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 letters and numbers" />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} placeholder="At least 8 letters and numbers" />
+        <View style={styles.tabs}>
+          <Chip label={showPassword ? 'Hide password' : 'Show password'} selected={showPassword} onPress={() => setShowPassword((v) => !v)} />
+        </View>
         {mode === 'signup' ? (
           <>
             <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+61 412 345 678" />

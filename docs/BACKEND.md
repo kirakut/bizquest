@@ -85,6 +85,12 @@ http://127.0.0.1:54323, in the cloud: your project's dashboard) and run:
 insert into public.admins (user_id) select id from auth.users where email = 'you@example.com';
 ```
 
+## Add an account by hand
+
+In the Supabase dashboard, open **Authentication > Users > Add user > Create new user**,
+type an email and password, and leave **Auto Confirm User** ticked. The player gets a
+made-up username and Australia as their home country, and can change both in Profile.
+
 ## Move to the cloud
 
 1. Create a free project at https://supabase.com. Pick the Sydney region and save the

@@ -51,6 +51,11 @@ export async function recordGuestRound(round: GameResultInput): Promise<GuestSta
   return toStatus(next);
 }
 
+/** Gives the free games back. For test builds. */
+export async function resetGuest(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}
+
 /** Saves guest rounds to the account that was just opened. A round the server refuses is skipped. */
 export async function moveGuestRounds(backend: Backend): Promise<void> {
   const { used, rounds } = await read();
