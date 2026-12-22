@@ -4,8 +4,16 @@ import {
   bizWord,
   cancelMatch,
   createMatch,
+  allHints,
+  CATEGORIES,
+  countMatching,
+  countriesInScope,
   dailyPuzzle,
   dayKey,
+  parseScopeKey,
+  scopeKey,
+  scopesForCountry,
+  WORLD,
   evaluateGuess,
   getGame,
   keyboardMarks,
@@ -22,7 +30,7 @@ import {
 } from '../src/index';
 
 const puzzle: BizWordPuzzle = {
-  id: 't-1', gameType: 'bizword', answer: 'ASSET', regions: ['GLOBAL'], sector: 'Finance',
+  id: 't-1', gameType: 'bizword', category: 'markets', answer: 'ASSET', regions: ['GLOBAL'], sector: 'Finance',
   difficulty: 'easy', hints: ['Balance sheet', 'Owned value'], fact: 'A fact.',
 };
 
@@ -64,8 +72,8 @@ describe('BizWord plugin', () => {
     const r2 = bizWord.applyMove(s, puzzle, { type: 'guess', word: 'ASSET' }, 30_000);
     if (!r2.ok) throw new Error(r2.error);
     expect(r2.state.status).toBe('won');
-    // 2 guesses of 6 -> 5 tries left * 10 * easy(1) = 50, +10 fast, -5 hint
-    expect(bizWord.score(r2.state, puzzle)).toEqual({ base: 50, speedBonus: 10, hintPenalty: 5, total: 55 });
+    // 2 guesses of 6 -> 5 tries left * 10 * easy(1) = 50, +10 fast, -3 hint
+    expect(bizWord.score(r2.state, puzzle)).toEqual({ base: 50, speedBonus: 10, hintPenalty: 3, total: 57 });
   });
 
   it('rejects bad guesses without using a try', () => {
@@ -86,10 +94,20 @@ describe('BizWord plugin', () => {
     expect(bizWord.applyMove(s, puzzle, { type: 'guess', word: 'ASSET' }, 2).ok).toBe(false);
   });
 
+  it('offers more than 10 hints, written ones first, and never gives the word away', () => {
+    const hints = allHints(puzzle);
+    expect(hints.length).toBeGreaterThan(10);
+    expect(hints.slice(0, 2)).toEqual(puzzle.hints);
+    expect(hints).toContain('It starts with A');
+    expect(hints).toContain('It ends with T');
+    // ASSET: letters 2 and 3 revealed, letter 4 (E) stays hidden.
+    expect(hints).toContain('Letter 3 is S');
+    expect(hints.some((h) => h.startsWith('Letter 4'))).toBe(false);
+  });
+
   it('runs out of hints gracefully', () => {
     let s = bizWord.start(puzzle, 0);
-    s = bizWord.useHint(s, puzzle).state;
-    s = bizWord.useHint(s, puzzle).state;
+    for (let i = 0; i < allHints(puzzle).length; i++) s = bizWord.useHint(s, puzzle).state;
     expect(bizWord.useHint(s, puzzle).hint).toBeNull();
   });
 });
@@ -101,11 +119,15 @@ describe('puzzle bank and selection', () => {
     expect(new Set(BIZWORD_PUZZLES.map((p) => p.id)).size).toBe(BIZWORD_PUZZLES.length);
   });
 
-  it('daily puzzle is the same for everyone in a region on a day', () => {
-    const d = new Date('2027-01-04T05:00:00Z');
-    expect(dailyPuzzle(BIZWORD_PUZZLES, 'AU', d).id).toBe(dailyPuzzle(BIZWORD_PUZZLES, 'AU', d).id);
+  it('every puzzle has at least 10 hints', () => {
+    for (const p of BIZWORD_PUZZLES) expect(allHints(p).length, p.id).toBeGreaterThanOrEqual(10);
+  });
+
+  it('daily puzzle is the same for everyone with the same region of interest on a day', () => {
+    const india = { kind: 'country', code: 'IN' } as const;
+    expect(dailyPuzzle(BIZWORD_PUZZLES, india, '2027-01-04').id).toBe(dailyPuzzle(BIZWORD_PUZZLES, india, '2027-01-04').id);
     const pool = puzzlesForRegion(BIZWORD_PUZZLES, 'IN').map((p) => p.id);
-    expect(pool).toContain(dailyPuzzle(BIZWORD_PUZZLES, 'IN', d).id);
+    expect(pool).toContain(dailyPuzzle(BIZWORD_PUZZLES, india, '2027-01-04').id);
     expect(pool.some((id) => id.startsWith('bw-au'))).toBe(false);
   });
 
@@ -119,9 +141,51 @@ describe('puzzle bank and selection', () => {
   });
 
   it('practice avoids played puzzles', () => {
+    const uk = { kind: 'country', code: 'GB' } as const;
     const pool = puzzlesForRegion(BIZWORD_PUZZLES, 'GB');
     const played = new Set(pool.slice(1).map((p) => p.id));
-    expect(practicePuzzle(BIZWORD_PUZZLES, 'GB', played).id).toBe(pool[0]!.id);
+    expect(practicePuzzle(BIZWORD_PUZZLES, uk, {}, played).puzzle.id).toBe(pool[0]!.id);
+  });
+
+  it('practice honours word length and difficulty', () => {
+    for (const length of [5, 6, 7, 8]) {
+      for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+        const pick = practicePuzzle(BIZWORD_PUZZLES, WORLD, { length, difficulty }, new Set());
+        if (pick.exact) {
+          expect(pick.puzzle.answer.length).toBe(length);
+          expect(pick.puzzle.difficulty).toBe(difficulty);
+        } else {
+          // Falls back to the same length when that difficulty has nothing.
+          expect(pick.puzzle.answer.length).toBe(length);
+        }
+      }
+    }
+    expect(countMatching(BIZWORD_PUZZLES, WORLD, { length: 8 })).toBeGreaterThan(5);
+  });
+
+  it('filters by category and sector', () => {
+    const companies = practicePuzzle(BIZWORD_PUZZLES, WORLD, { category: 'companies' }, new Set());
+    expect(companies.exact).toBe(true);
+    expect(companies.puzzle.category).toBe('companies');
+    const retail = practicePuzzle(BIZWORD_PUZZLES, WORLD, { sector: 'Retail', category: 'companies' }, new Set());
+    expect(retail.puzzle.sector).toBe('Retail');
+    for (const c of CATEGORIES) expect(countMatching(BIZWORD_PUZZLES, WORLD, { category: c.code }), c.code).toBeGreaterThan(5);
+  });
+
+  it('drops the narrowest choice first when nothing matches', () => {
+    // No hard 8-letter company in India: keeps India, company and length, drops difficulty.
+    const pick = practicePuzzle(BIZWORD_PUZZLES, { kind: 'country', code: 'IN' }, { length: 8, difficulty: 'hard', category: 'companies' }, new Set());
+    expect(pick.exact).toBe(false);
+    expect(pick.puzzle.category).toBe('companies');
+    expect(pick.puzzle.answer.length).toBe(8);
+  });
+
+  it('every length has puzzles at every difficulty worldwide', () => {
+    for (const length of [5, 6, 7, 8]) {
+      for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+        expect(countMatching(BIZWORD_PUZZLES, WORLD, { length, difficulty }), `${length}/${difficulty}`).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
@@ -178,5 +242,27 @@ describe('profile rules', () => {
     expect(validatePassword('longenough1')).toBeNull();
     expect(validatePhone('+61 412 345 678')).toBeNull();
     expect(validatePhone('0412345678')).not.toBeNull();
+  });
+});
+
+describe('regions of interest', () => {
+  it('widens from country to continent to business region to world', () => {
+    const [country, continent, bizRegion, world] = scopesForCountry('AU');
+    expect(countriesInScope(country!)).toEqual(['AU']);
+    expect(countriesInScope(continent!)).toEqual(['AU']);
+    expect(countriesInScope(bizRegion!).sort()).toEqual(['AU', 'IN']);
+    expect(countriesInScope(world!).sort()).toEqual(['AU', 'GB', 'IN', 'US']);
+  });
+
+  it('wider scopes include more puzzles', () => {
+    const au = countMatching(BIZWORD_PUZZLES, { kind: 'country', code: 'AU' }, {});
+    const apac = countMatching(BIZWORD_PUZZLES, { kind: 'bizregion', code: 'APAC' }, {});
+    expect(apac).toBeGreaterThan(au);
+    expect(countMatching(BIZWORD_PUZZLES, WORLD, {})).toBe(BIZWORD_PUZZLES.length);
+  });
+
+  it('round-trips scope keys', () => {
+    for (const s of scopesForCountry('IN')) expect(parseScopeKey(scopeKey(s))).toEqual(s);
+    expect(parseScopeKey('country:XX')).toBeNull();
   });
 });

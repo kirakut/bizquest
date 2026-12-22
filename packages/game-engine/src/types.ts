@@ -25,11 +25,26 @@ export type Sector =
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+/** What a puzzle is about. Shared by every game type so players can pick a topic. */
+export type Category = 'companies' | 'markets' | 'ideas' | 'basics';
+
+export const CATEGORIES: { code: Category; name: string; blurb: string }[] = [
+  { code: 'companies', name: 'Companies', blurb: 'Famous companies and brands' },
+  { code: 'markets', name: 'Markets & money', blurb: 'Stocks, banking, currencies and investing' },
+  { code: 'ideas', name: 'Business ideas', blurb: 'Strategy, start-ups and how markets work' },
+  { code: 'basics', name: 'Business basics', blurb: 'Accounting, finance and running a business' },
+];
+
+export const SECTORS: Sector[] = [
+  'Technology', 'Finance', 'Retail', 'Energy', 'Automotive', 'Telecom', 'Consumer', 'Industrials', 'Healthcare', 'Media', 'General',
+];
+
 /** Fields every puzzle has, whatever the game type. */
 export interface PuzzleBase {
   id: string;
   gameType: string;
   regions: RegionCode[];
+  category: Category;
   sector: Sector;
   difficulty: Difficulty;
   /** Shown after the round: the "learn something" fact card. */

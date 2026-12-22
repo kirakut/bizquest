@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  CATEGORIES,
+  HINT_PENALTY,
+  allHints,
   bizWord,
   keyboardMarks,
   type BizWordPuzzle,
@@ -9,6 +12,7 @@ import {
   type ScoreBreakdown,
 } from '@bizquest/game-engine';
 
+import { DIFFICULTY_LABEL } from '../config/labels';
 import { colors, radius, space } from '../config/theme';
 import { Body, Button, Card } from './ui';
 
@@ -35,6 +39,7 @@ export function BizWordBoard({
   const [message, setMessage] = useState<string | null>(null);
   const [hints, setHints] = useState<string[]>([]);
   const reported = useRef(false);
+  const totalHints = allHints(puzzle).length;
 
   useEffect(() => {
     if (state.status !== 'playing' && !reported.current) {
@@ -85,8 +90,9 @@ export function BizWordBoard({
     <View style={{ gap: space(3) }}>
       <View style={styles.metaRow}>
         <Text style={styles.meta}>{state.wordLength} letters</Text>
+        <Text style={styles.meta}>{CATEGORIES.find((c) => c.code === puzzle.category)?.name}</Text>
         <Text style={styles.meta}>{puzzle.sector}</Text>
-        <Text style={styles.meta}>{puzzle.difficulty}</Text>
+        <Text style={styles.meta}>{DIFFICULTY_LABEL[puzzle.difficulty]}</Text>
       </View>
 
       <View style={styles.grid} accessibilityLabel="Guess grid">
@@ -100,6 +106,7 @@ export function BizWordBoard({
                   style={[
                     styles.tile,
                     state.wordLength === 7 && styles.tileSmall,
+                    state.wordLength >= 8 && styles.tileTiny,
                     mark ? { backgroundColor: MARK_COLOR[mark], borderColor: MARK_COLOR[mark] } : ch.trim() ? styles.tileTyped : null,
                   ]}
                 >
@@ -113,13 +120,15 @@ export function BizWordBoard({
 
       {message ? <Text style={styles.message}>{message}</Text> : null}
 
-      {hints.map((h, i) => (
-        <View key={i} style={styles.hint}>
-          <Text style={styles.hintText}>
-            Hint {i + 1}: {h}
-          </Text>
+      {hints.length > 0 ? (
+        <View style={styles.hint}>
+          {hints.map((h, i) => (
+            <Text key={i} style={styles.hintText}>
+              {i + 1}. {h}
+            </Text>
+          ))}
         </View>
-      ))}
+      ) : null}
 
       {playing ? (
         <>
@@ -127,9 +136,9 @@ export function BizWordBoard({
             <View style={{ flex: 1 }}>
               <Button
                 kind="ghost"
-                label={hints.length < puzzle.hints.length ? `Hint (-5 pts)` : 'No more hints'}
+                label={hints.length < totalHints ? `Hint ${hints.length + 1} of ${totalHints} (-${HINT_PENALTY})` : 'No more hints'}
                 onPress={takeHint}
-                disabled={hints.length >= puzzle.hints.length}
+                disabled={hints.length >= totalHints}
               />
             </View>
             {onQuit ? (
@@ -187,7 +196,7 @@ function Key({ label, mark, wide, onPress }: { label: string; mark?: LetterMark;
 }
 
 const styles = StyleSheet.create({
-  metaRow: { flexDirection: 'row', gap: space(2), justifyContent: 'center' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), justifyContent: 'center' },
   meta: {
     fontSize: 12,
     fontWeight: '600',
@@ -213,10 +222,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   tileSmall: { width: 44, height: 44 },
+  tileTiny: { width: 38, height: 38 },
   tileTyped: { borderColor: colors.navy },
   tileText: { fontSize: 24, fontWeight: '800', color: colors.text },
   message: { textAlign: 'center', color: colors.danger, fontWeight: '600' },
-  hint: { backgroundColor: '#FFF6D6', borderRadius: radius.md, padding: space(3) },
+  hint: { backgroundColor: '#FFF6D6', borderRadius: radius.md, padding: space(3), gap: space(1) },
   hintText: { color: colors.text, fontSize: 14 },
   actions: { flexDirection: 'row', gap: space(2) },
   keyboard: { gap: 6 },

@@ -59,7 +59,10 @@ export interface LeaderboardEntry {
   isSample?: boolean;
 }
 
-export type LeaderboardScope = { kind: 'region'; region: RegionCode } | { kind: 'global' };
+/** Which players to rank, by home country. A null list means everyone. */
+export interface LeaderboardScope {
+  countries: RegionCode[] | null;
+}
 
 export interface Backend {
   readonly name: string;

@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { REGIONS } from '@bizquest/game-engine';
 
+import { ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Title } from '../components/ui';
 import { env } from '../config/env';
 import { space } from '../config/theme';
 import { backend } from '../services';
+import { usePrefs } from '../state/prefs';
 import { useSession, useUser } from '../state/session';
 
 export default function ProfileScreen() {
   const user = useUser();
   const { updateProfile, signOut } = useSession();
+  const { scope } = usePrefs();
   const [username, setUsername] = useState(user.username);
   const [phone, setPhone] = useState(user.phone);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +42,15 @@ export default function ProfileScreen() {
         <Button label="Save" onPress={() => save({ username, phone })} />
       </Card>
       <Card>
-        <Title>Region</Title>
-        <Body muted>Sets your daily puzzle and leaderboard.</Body>
+        <Title>Home country</Title>
+        <Body muted>Sets your leaderboard and when your daily puzzle changes (your midnight).</Body>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {REGIONS.map((r) => (
             <Chip key={r.code} label={`${r.flag} ${r.name}`} selected={user.region === r.code} onPress={() => save({ region: r.code })} />
           ))}
         </View>
       </Card>
+      <ScopeRow scope={scope} />
       <Card>
         <Title>Premium</Title>
         <Body muted>Ad-free play and extra game packs will live here. Not switched on yet.</Body>

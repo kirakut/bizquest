@@ -182,7 +182,7 @@ export class SupabaseBackend implements Backend {
 
   async leaderboard(scope: LeaderboardScope, limit = 50): Promise<LeaderboardEntry[]> {
     const { data, error } = await this.db.rpc('get_leaderboard', {
-      p_region: scope.kind === 'region' ? scope.region : null,
+      p_regions: scope.countries,
       p_limit: limit,
     });
     fail(error);

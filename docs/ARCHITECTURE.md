@@ -45,7 +45,7 @@
 
 - Puzzles and answers ship inside the app. Fine for a prototype; phase 4 moves
   answer checking to the server.
-- Any 5 to 7 letter combination is accepted as a guess. A business-word
+- Any 5 to 8 letter combination is accepted as a guess. A business-word
   dictionary check can be added in the BizWord plugin.
 - Device accounts are per phone and are not a security boundary. Passwords are
   still salted and hashed.

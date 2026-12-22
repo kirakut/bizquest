@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { REGIONS, dayKey } from '@bizquest/game-engine';
+import { REGIONS, dayKey, scopeLabel } from '@bizquest/game-engine';
 
+import { ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Title, Screen } from '../components/ui';
 import { env } from '../config/env';
 import { colors, radius, space } from '../config/theme';
 import { GAME_CATALOG } from '../games/catalog';
 import { backend, type GameResult, type PlayerStats } from '../services';
+import { usePrefs } from '../state/prefs';
 import { useUser } from '../state/session';
 
 export default function HomeScreen() {
@@ -15,6 +17,7 @@ export default function HomeScreen() {
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [daily, setDaily] = useState<GameResult | null>(null);
   const region = REGIONS.find((r) => r.code === user.region);
+  const { scope } = usePrefs();
 
   useFocusEffect(
     useCallback(() => {
@@ -29,7 +32,7 @@ export default function HomeScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.hello}>Hi {user.username}</Text>
           <Text style={styles.sub}>
-            {region?.flag} {region?.name}
+            Home country: {region?.flag} {region?.name}
           </Text>
         </View>
         <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" style={styles.avatar}>
@@ -45,13 +48,14 @@ export default function HomeScreen() {
       </View>
 
       <Card style={{ backgroundColor: colors.navy, borderColor: colors.navy }}>
-        <Text style={styles.dailyLabel}>TODAY&apos;S BIZWORD</Text>
+        <ScopeRow scope={scope} light />
+        <Text style={[styles.dailyLabel, { marginTop: space(2) }]}>TODAY&apos;S BIZWORD</Text>
         {daily ? (
           <Text style={styles.dailyText}>
             {daily.won ? `Solved in ${daily.guesses} for ${daily.points} points.` : 'Not solved today.'} New puzzle tomorrow.
           </Text>
         ) : (
-          <Text style={styles.dailyText}>Same puzzle for everyone in {region?.name} today.</Text>
+          <Text style={styles.dailyText}>Everyone who picked {scopeLabel(scope).replace(/^\S+\s/, '')} gets the same puzzle today.</Text>
         )}
         <Button
           kind="secondary"
@@ -62,7 +66,7 @@ export default function HomeScreen() {
 
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <Button kind="ghost" label="Practice" onPress={() => router.push({ pathname: '/play/bizword', params: { mode: 'practice' } })} />
+          <Button kind="ghost" label="Choose & play" onPress={() => router.push('/play/practice')} />
         </View>
         <View style={{ flex: 1 }}>
           <Button kind="ghost" label="Duel a friend" onPress={() => router.push('/duel')} />

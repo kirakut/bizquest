@@ -28,7 +28,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 
 insert into public.game_results (user_id, game_type, puzzle_id, mode, day_key, region, won, guesses, hints_used, points, duration_ms)
-values ('00000000-0000-0000-0000-00000000000a', 'bizword', 'bw-g-001', 'daily', '2027-01-04', 'US', true, 2, 1, 55, 30000);
+values ('00000000-0000-0000-0000-00000000000a', 'bizword', 'bw-g-001', 'daily', '2027-01-04', 'US', true, 2, 12, 55, 30000);
 
 do $$ begin
   -- Region stamped from profile, not from the client ('US' was sent).
@@ -37,7 +37,9 @@ do $$ begin
   assert (select count(*) from public.profiles) = 1, 'sees only own profile';
   -- Leaderboard shows both players, without private fields.
   assert (select count(*) from public.get_leaderboard(null, 50, null)) = 2, 'global leaderboard';
-  assert (select points from public.get_leaderboard('IN', 50, null) limit 1) = 55, 'regional leaderboard';
+  assert (select count(*) from public.get_leaderboard(array['IN','AU'], 50, null)) = 2, 'APAC leaderboard';
+  assert (select points from public.get_leaderboard(array['IN'], 50, null) limit 1) = 55, 'country leaderboard';
+  assert (select count(*) from public.get_leaderboard(array['GB'], 50, null)) = 0, 'empty country leaderboard';
 end $$;
 
 -- Second daily result for the same day is refused.

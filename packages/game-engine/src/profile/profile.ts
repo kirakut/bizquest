@@ -1,4 +1,5 @@
 import type { RegionCode } from '../types';
+import { COUNTRIES } from '../geography/scope';
 
 /**
  * Profile rules shared by the app and the server. The server runs the same
@@ -6,12 +7,8 @@ import type { RegionCode } from '../types';
  * skipped by a modified app.
  */
 
-export const REGIONS: { code: RegionCode; name: string; flag: string }[] = [
-  { code: 'IN', name: 'India', flag: '\u{1F1EE}\u{1F1F3}' },
-  { code: 'AU', name: 'Australia', flag: '\u{1F1E6}\u{1F1FA}' },
-  { code: 'US', name: 'United States', flag: '\u{1F1FA}\u{1F1F8}' },
-  { code: 'GB', name: 'United Kingdom', flag: '\u{1F1EC}\u{1F1E7}' },
-];
+/** Home countries a player can pick at sign-up (see geography/scope.ts for wider regions). */
+export const REGIONS: { code: RegionCode; name: string; flag: string }[] = COUNTRIES.map(({ code, name, flag }) => ({ code, name, flag }));
 
 /**
  * Starter blocklist. It is deliberately short: the production list will be
