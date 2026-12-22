@@ -12,6 +12,8 @@ export const env = {
   appEnv,
   supabaseUrl,
   supabaseAnonKey,
+  /** One-tap test players. Must be asked for by name, so a build with no setting never shows them. */
+  testTools: ['local', 'test'].includes(process.env.EXPO_PUBLIC_APP_ENV ?? ''),
   /** No Supabase settings means everything runs on the phone. */
   backend: supabaseUrl && supabaseAnonKey ? ('supabase' as const) : ('device' as const),
 };

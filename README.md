@@ -109,3 +109,17 @@ This build keeps everything on the phone until the Supabase variables in
 [docs/BACKEND.md](docs/BACKEND.md) are set. It is
 signed with a test key, so before the Play Store we switch to EAS builds with a
 real signing key (see `apps/mobile/eas.json`).
+
+### Test without typing passwords
+
+Local and test builds show **Test build shortcuts** on the sign-in screen: one tap
+makes a new player, and earlier ones on that phone are a tap away after you sign
+out. You can also give yourself the free guest games again. UAT and production
+builds never show these (`testTools` in `apps/mobile/src/config/env.ts`).
+
+These are real accounts in the test database, named `tester_` and six digits. To
+clear them out, run this in the Supabase SQL editor:
+
+```sql
+delete from auth.users where email like 'tester\_%@example.com';
+```
