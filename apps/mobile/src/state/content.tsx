@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import type { BizWordPuzzle } from '@bizquest/game-engine';
+import { PUZZLE_BANK, type AnyPuzzle, type GameType } from '@bizquest/game-engine';
 
 import { Button, Card, ErrorText, Loading, Screen } from '../components/ui';
 import { backend } from '../services';
@@ -9,15 +9,16 @@ import { useSession } from './session';
 /**
  * The live puzzle bank. Loaded after sign-in and refreshed when the app comes
  * back to the front, so newly approved puzzles show up without an update.
+ * Guests play from the puzzles that ship with the app.
  */
-const PuzzlesContext = createContext<BizWordPuzzle[] | null>(null);
+const PuzzlesContext = createContext<AnyPuzzle[] | null>(null);
 
 const REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 export function ContentProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const userId = user?.id;
-  const [puzzles, setPuzzles] = useState<BizWordPuzzle[] | null>(null);
+  const [puzzles, setPuzzles] = useState<AnyPuzzle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -53,12 +54,12 @@ export function ContentProvider({ children }: { children: ReactNode }) {
       </Screen>
     );
   }
-  return <PuzzlesContext.Provider value={puzzles}>{children}</PuzzlesContext.Provider>;
+  return <PuzzlesContext.Provider value={user ? puzzles : PUZZLE_BANK}>{children}</PuzzlesContext.Provider>;
 }
 
-/** For screens behind the sign-in guard, where the puzzles are always loaded. */
-export function usePuzzles(): BizWordPuzzle[] {
+/** The live puzzles, for one game or for all of them. */
+export function usePuzzles(gameType?: GameType): AnyPuzzle[] {
   const puzzles = useContext(PuzzlesContext);
-  if (!puzzles) throw new Error('usePuzzles must be used inside ContentProvider, after sign-in');
-  return puzzles;
+  if (!puzzles) throw new Error('usePuzzles must be used inside ContentProvider');
+  return useMemo(() => (gameType ? puzzles.filter((p) => p.gameType === gameType) : puzzles), [puzzles, gameType]);
 }

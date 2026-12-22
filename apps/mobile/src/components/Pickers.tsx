@@ -6,6 +6,7 @@ import {
   countMatching,
   scopeLabel,
   type Difficulty,
+  type GameType,
   type PuzzleFilter,
   type Scope,
 } from '@bizquest/game-engine';
@@ -34,25 +35,24 @@ export function ScopeRow({ scope, light }: { scope: Scope; light?: boolean }) {
   );
 }
 
-/** Game type chips. Games not built yet show as "soon" and can't be picked. */
-export function GamePicker({ value, onChange, onUnavailable }: { value: string; onChange: (id: string) => void; onUnavailable?: (name: string) => void }) {
+export function GamePicker({ value, onChange }: { value: GameType; onChange: (id: GameType) => void }) {
   return (
     <View style={styles.wrap}>
       {GAME_CATALOG.map((g) => (
         <Chip
           key={g.id}
-          label={g.available ? `${g.emoji} ${g.name}` : `${g.name} (soon)`}
+          label={`${g.emoji} ${g.name}`}
           selected={value === g.id}
-          onPress={() => (g.available ? onChange(g.id) : onUnavailable?.(g.name))}
+          onPress={() => onChange(g.id)}
         />
       ))}
     </View>
   );
 }
 
-/** Topic (category), sector, word length and difficulty chips, with how many puzzles match. */
-export function PuzzleFilters({ scope, filter, onChange }: { scope: Scope; filter: PuzzleFilter; onChange: (f: PuzzleFilter) => void }) {
-  const puzzles = usePuzzles();
+/** Topic (category), sector, word length (BizWord only) and difficulty chips, with how many puzzles match. */
+export function PuzzleFilters({ game, scope, filter, onChange }: { game: GameType; scope: Scope; filter: PuzzleFilter; onChange: (f: PuzzleFilter) => void }) {
+  const puzzles = usePuzzles(game);
   const count = countMatching(puzzles, scope, filter);
   // Only offer sectors that have puzzles for the chosen topic and region.
   const sectors = SECTORS.filter((sec) => countMatching(puzzles, scope, { category: filter.category, sector: sec }) > 0);
@@ -77,15 +77,17 @@ export function PuzzleFilters({ scope, filter, onChange }: { scope: Scope; filte
           ))}
         </View>
       </View>
-      <View style={{ gap: space(2) }}>
-        <Text style={styles.heading}>Number of letters</Text>
-        <View style={styles.wrap}>
-          <Chip label="Any" selected={filter.length === undefined} onPress={() => onChange({ ...filter, length: undefined })} />
-          {WORD_LENGTHS.map((n) => (
-            <Chip key={n} label={String(n)} selected={filter.length === n} onPress={() => onChange({ ...filter, length: n })} />
-          ))}
+      {game === 'bizword' ? (
+        <View style={{ gap: space(2) }}>
+          <Text style={styles.heading}>Number of letters</Text>
+          <View style={styles.wrap}>
+            <Chip label="Any" selected={filter.length === undefined} onPress={() => onChange({ ...filter, length: undefined })} />
+            {WORD_LENGTHS.map((n) => (
+              <Chip key={n} label={String(n)} selected={filter.length === n} onPress={() => onChange({ ...filter, length: n })} />
+            ))}
+          </View>
         </View>
-      </View>
+      ) : null}
       <View style={{ gap: space(2) }}>
         <Text style={styles.heading}>Difficulty</Text>
         <View style={styles.wrap}>

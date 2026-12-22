@@ -188,6 +188,8 @@ export const bizWord: GamePlugin<BizWordPuzzle, BizWordState, BizWordMove> = {
     return { base, speedBonus, hintPenalty, total };
   },
 
+  log: (state) => state.guesses.map((g) => g.word),
+
   validatePuzzle(p) {
     const errors: string[] = [];
     if (!/^[A-Z]+$/.test(p.answer)) errors.push(`${p.id}: answer must be A-Z upper case`);

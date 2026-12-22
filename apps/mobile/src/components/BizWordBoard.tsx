@@ -1,79 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  CATEGORIES,
   HINT_PENALTY,
   allHints,
   bizWord,
   keyboardMarks,
   type BizWordPuzzle,
-  type BizWordState,
   type LetterMark,
-  type ScoreBreakdown,
 } from '@bizquest/game-engine';
 
-import { DIFFICULTY_LABEL } from '../config/labels';
 import { colors, radius, space } from '../config/theme';
-import { Body, Button, Card } from './ui';
-
-export interface BizWordOutcome {
-  state: BizWordState;
-  score: ScoreBreakdown;
-}
+import { HintList, HintRow, Message, PuzzleMeta, ResultCard, useRound, type BoardProps } from './boardKit';
 
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const MARK_COLOR: Record<LetterMark, string> = { correct: colors.correct, present: colors.present, absent: colors.absent };
 
-export function BizWordBoard({
-  puzzle,
-  onFinished,
-  onQuit,
-}: {
-  puzzle: BizWordPuzzle;
-  onFinished: (outcome: BizWordOutcome) => void;
-  /** Shown as a "Give up" button while playing (used to cancel duels). */
-  onQuit?: () => void;
-}) {
-  const [state, setState] = useState<BizWordState>(() => bizWord.start(puzzle, Date.now()));
+export function BizWordBoard({ puzzle, onFinished, onQuit }: BoardProps<BizWordPuzzle>) {
+  const { state, playing, message, setMessage, hints, move, takeHint, score } = useRound(bizWord, puzzle, onFinished);
   const [input, setInput] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
-  const [hints, setHints] = useState<string[]>([]);
-  const reported = useRef(false);
   const totalHints = allHints(puzzle).length;
-
-  useEffect(() => {
-    if (state.status !== 'playing' && !reported.current) {
-      reported.current = true;
-      onFinished({ state, score: bizWord.score(state, puzzle) });
-    }
-  }, [state, puzzle, onFinished]);
-
-  const playing = state.status === 'playing';
   const marks = keyboardMarks(state.guesses);
 
   function press(key: string) {
     if (!playing) return;
     setMessage(null);
     if (key === 'ENTER') {
-      const result = bizWord.applyMove(state, puzzle, { type: 'guess', word: input }, Date.now());
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
-      }
-      setState(result.state);
-      setInput('');
+      if (move({ type: 'guess', word: input })) setInput('');
     } else if (key === 'DEL') {
       setInput((s) => s.slice(0, -1));
     } else if (input.length < state.wordLength) {
       setInput((s) => s + key);
-    }
-  }
-
-  function takeHint() {
-    const { state: next, hint } = bizWord.useHint(state, puzzle);
-    if (hint) {
-      setState(next);
-      setHints((h) => [...h, hint]);
     }
   }
 
@@ -84,16 +40,9 @@ export function BizWordBoard({
     return { letters: Array(state.wordLength).fill(' '), marks: null };
   });
 
-  const score = !playing ? bizWord.score(state, puzzle) : null;
-
   return (
     <View style={{ gap: space(3) }}>
-      <View style={styles.metaRow}>
-        <Text style={styles.meta}>{state.wordLength} letters</Text>
-        <Text style={styles.meta}>{CATEGORIES.find((c) => c.code === puzzle.category)?.name}</Text>
-        <Text style={styles.meta}>{puzzle.sector}</Text>
-        <Text style={styles.meta}>{DIFFICULTY_LABEL[puzzle.difficulty]}</Text>
-      </View>
+      <PuzzleMeta puzzle={puzzle} first={`${state.wordLength} letters`} />
 
       <View style={styles.grid} accessibilityLabel="Guess grid">
         {rows.map((row, r) => (
@@ -118,35 +67,17 @@ export function BizWordBoard({
         ))}
       </View>
 
-      {message ? <Text style={styles.message}>{message}</Text> : null}
-
-      {hints.length > 0 ? (
-        <View style={styles.hint}>
-          {hints.map((h, i) => (
-            <Text key={i} style={styles.hintText}>
-              {i + 1}. {h}
-            </Text>
-          ))}
-        </View>
-      ) : null}
+      <Message>{message}</Message>
+      <HintList hints={hints} />
 
       {playing ? (
         <>
-          <View style={styles.actions}>
-            <View style={{ flex: 1 }}>
-              <Button
-                kind="ghost"
-                label={hints.length < totalHints ? `Hint ${hints.length + 1} of ${totalHints} (-${HINT_PENALTY})` : 'No more hints'}
-                onPress={takeHint}
-                disabled={hints.length >= totalHints}
-              />
-            </View>
-            {onQuit ? (
-              <View style={{ flex: 1 }}>
-                <Button kind="ghost" label="Give up" onPress={onQuit} />
-              </View>
-            ) : null}
-          </View>
+          <HintRow
+            label={hints.length < totalHints ? `Hint ${hints.length + 1} of ${totalHints} (-${HINT_PENALTY})` : 'No more hints'}
+            disabled={hints.length >= totalHints}
+            onHint={takeHint}
+            onQuit={onQuit}
+          />
           <View style={styles.keyboard}>
             {ROWS.map((row, i) => (
               <View key={row} style={styles.keyRow}>
@@ -160,18 +91,7 @@ export function BizWordBoard({
           </View>
         </>
       ) : (
-        <Card>
-          <Text style={styles.resultTitle}>{state.status === 'won' ? 'Solved!' : `The word was ${puzzle.answer}`}</Text>
-          {score ? (
-            <Body muted>
-              {score.total} points ({score.base} base + {score.speedBonus} speed - {score.hintPenalty} hints)
-            </Body>
-          ) : null}
-          <View style={styles.fact}>
-            <Text style={styles.factLabel}>Did you know?</Text>
-            <Body>{puzzle.fact}</Body>
-          </View>
-        </Card>
+        <ResultCard title={state.status === 'won' ? 'Solved!' : `The word was ${puzzle.answer}`} score={score} fact={puzzle.fact} />
       )}
     </View>
   );
@@ -196,19 +116,6 @@ function Key({ label, mark, wide, onPress }: { label: string; mark?: LetterMark;
 }
 
 const styles = StyleSheet.create({
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), justifyContent: 'center' },
-  meta: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.muted,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: space(2),
-    paddingVertical: 2,
-    textTransform: 'capitalize',
-  },
   grid: { gap: 6, alignItems: 'center' },
   row: { flexDirection: 'row', gap: 6 },
   tile: {
@@ -225,10 +132,6 @@ const styles = StyleSheet.create({
   tileTiny: { width: 38, height: 38 },
   tileTyped: { borderColor: colors.navy },
   tileText: { fontSize: 24, fontWeight: '800', color: colors.text },
-  message: { textAlign: 'center', color: colors.danger, fontWeight: '600' },
-  hint: { backgroundColor: '#FFF6D6', borderRadius: radius.md, padding: space(3), gap: space(1) },
-  hintText: { color: colors.text, fontSize: 14 },
-  actions: { flexDirection: 'row', gap: space(2) },
   keyboard: { gap: 6 },
   keyRow: { flexDirection: 'row', justifyContent: 'center', gap: 4 },
   key: {
@@ -242,7 +145,4 @@ const styles = StyleSheet.create({
   },
   keyWide: { maxWidth: 58, flex: 1.6 },
   keyText: { fontSize: 15, fontWeight: '700', color: colors.text },
-  resultTitle: { fontSize: 22, fontWeight: '800', color: colors.text },
-  fact: { backgroundColor: colors.bg, borderRadius: radius.md, padding: space(3), gap: space(1) },
-  factLabel: { fontWeight: '700', color: colors.navySoft },
 });

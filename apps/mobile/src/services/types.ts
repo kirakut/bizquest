@@ -1,4 +1,4 @@
-import type { BizWordPuzzle, MatchMode, MatchStatus, PuzzleFilter, RegionCode, Scope } from '@bizquest/game-engine';
+import type { AnyPuzzle, GameType, MatchMode, MatchStatus, PuzzleFilter, RegionCode, Scope } from '@bizquest/game-engine';
 
 /**
  * The app talks to "a backend" only through this interface.
@@ -30,14 +30,14 @@ export interface GameResultInput {
   /** The player's own calendar day for daily puzzles, e.g. 2027-01-04. */
   dayKey?: string;
   won: boolean;
-  /** The words guessed, in order. The cloud works out the points from these. */
-  words: string[];
+  /** The moves made, in order (see GamePlugin.log). The cloud works out the points from these. */
+  moves: string[];
   hintsUsed: number;
   points: number;
   durationMs: number;
 }
 
-export interface GameResult extends Omit<GameResultInput, 'words' | 'mode'> {
+export interface GameResult extends Omit<GameResultInput, 'moves' | 'mode'> {
   /** 'online' results are written by the server when a duel ends. */
   mode: GameResultInput['mode'] | 'online';
   guesses: number;
@@ -77,7 +77,7 @@ export interface OnlineMatch {
   status: MatchStatus;
   hostId: string;
   /** Hidden until the host starts. */
-  puzzle: BizWordPuzzle | null;
+  puzzle: AnyPuzzle | null;
   players: {
     id: string;
     name: string;
@@ -90,11 +90,11 @@ export interface OnlineMatch {
 
 /** Duels between players on different phones. Needs the cloud backend. */
 export interface OnlineDuels {
-  create(mode: MatchMode, scope: Scope, filter: PuzzleFilter): Promise<OnlineMatch>;
+  create(gameType: GameType, mode: MatchMode, scope: Scope, filter: PuzzleFilter): Promise<OnlineMatch>;
   join(code: string): Promise<OnlineMatch>;
   start(matchId: string): Promise<OnlineMatch>;
   get(matchId: string): Promise<OnlineMatch>;
-  submit(matchId: string, words: string[], hintsUsed: number): Promise<OnlineMatch>;
+  submit(matchId: string, moves: string[], hintsUsed: number): Promise<OnlineMatch>;
   /** Closes the lobby (host), drops out of it (guest), or forfeits once started. */
   leave(matchId: string): Promise<void>;
 }
@@ -106,13 +106,13 @@ export interface Backend {
   signIn(email: string, password: string): Promise<UserProfile>;
   signOut(): Promise<void>;
   updateProfile(patch: Partial<Pick<UserProfile, 'username' | 'region' | 'phone'>>): Promise<UserProfile>;
-  /** Every puzzle that is live right now. */
-  puzzles(): Promise<BizWordPuzzle[]>;
+  /** Every puzzle that is live right now, for all games. */
+  puzzles(): Promise<AnyPuzzle[]>;
   /** The daily puzzle for a region of interest on the player's own day. */
-  dailyPuzzle(scope: Scope, dayKey: string): Promise<BizWordPuzzle>;
+  dailyPuzzle(gameType: GameType, scope: Scope, dayKey: string): Promise<AnyPuzzle>;
   recordResult(input: GameResultInput): Promise<GameResult>;
-  /** The user's result for a daily puzzle, if already played. */
-  dailyResult(dayKey: string, gameType: string): Promise<GameResult | null>;
+  /** The user's daily puzzles already played that day, at most one per game. */
+  dailyResults(dayKey: string): Promise<GameResult[]>;
   playedPuzzleIds(gameType: string): Promise<Set<string>>;
   stats(): Promise<PlayerStats>;
   leaderboard(scope: LeaderboardScope, limit?: number): Promise<LeaderboardEntry[]>;

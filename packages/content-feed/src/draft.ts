@@ -3,19 +3,25 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { CATEGORIES, COUNTRIES, SECTORS, type Category, type RegionCode, type Sector } from '@bizquest/game-engine';
 import { z } from 'zod';
 
-/** One puzzle idea, before any checks. */
-export const DraftSchema = z.object({
-  answer: z.string(),
-  hints: z.array(z.string()),
+import type { Taken } from './check';
+
+const shared = {
   fact: z.string(),
   category: z.enum(CATEGORIES.map((c) => c.code) as [Category, ...Category[]]),
   sector: z.enum(SECTORS as [Sector, ...Sector[]]),
   difficulty: z.enum(['easy', 'medium', 'hard']),
   source_url: z.string(),
   news_note: z.string().nullable(),
-});
+};
+const WordSchema = z.object({ answer: z.string(), hints: z.array(z.string()), ...shared });
+const QuizSchema = z.object({ question: z.string(), answer: z.string(), wrong_options: z.array(z.string()), ...shared });
+
+/** One puzzle idea, before any checks: a BizWord word or a quiz question. */
+export const DraftSchema = z.union([QuizSchema, WordSchema]);
+export type WordDraft = z.infer<typeof WordSchema>;
+export type QuizDraft = z.infer<typeof QuizSchema>;
 export type Draft = z.infer<typeof DraftSchema>;
-const ReplySchema = z.object({ report: z.string(), puzzles: z.array(DraftSchema) });
+const ReplySchema = z.object({ report: z.string(), puzzles: z.array(WordSchema), questions: z.array(QuizSchema) });
 
 export interface DraftBatch {
   drafts: Draft[];
@@ -37,34 +43,49 @@ export function claude(): Ask {
 
 const MAX_RESUMES = 5;
 
-export function prompt(region: RegionCode, count: number, taken: string[], today: string): string {
+export interface Wanted {
+  words: number;
+  questions: number;
+}
+
+export function prompt(region: RegionCode, count: Wanted, taken: Taken, today: string): string {
   const country = COUNTRIES.find((c) => c.code === region)?.name;
   const about = country
     ? `about business in ${country}: companies and brands people there know, its markets, regulators, and recent business news`
     : 'about business anywhere in the world: terms, ideas and companies that players in any country would recognise';
-  return `You are the content editor of BizWord, a daily word game where players guess a business word and then read a short fact about it. Today is ${today}. Prepare ${count} puzzles ${about}.
+  return `You are the content editor of BizQuest, an app with daily business games. In BizWord, players guess a business word. In Business Quiz, they answer a question with four options. After each round they read a short fact. Today is ${today}. Prepare ${count.words} words and ${count.questions} quiz questions ${about}.
 
-Start by searching for the main business news of the past two weeks${country ? ` in ${country}` : ' around the world'}. Base about half the puzzles on it: a company, product, idea or term that people are hearing about right now. Choose the rest for variety. Mix well-known names with a few harder ones, spread them across sectors and categories, and confirm every fact with a search.
+Start by searching for the main business news of the past two weeks${country ? ` in ${country}` : ' around the world'}. Base about half of your ideas on it: a company, product, idea or term that people are hearing about right now. Choose the rest for variety. Mix well-known names with a few harder ones, spread them across sectors and categories, and confirm every fact with a search.
 
-Each puzzle needs:
+Each word needs:
 - answer: one word of 5 to 8 letters, A to Z only, in capitals. For a company, use the name people say (no spaces, digits or punctuation).
 - hints: 3 short clues, from vague to specific. No clue may contain the answer.
-- fact: one or two plain sentences that teach something surprising and will still be true next year. News decides which word you pick, but the fact itself must not be the news. Prefer founding stories and how a business works over share prices, rankings or who the current boss is. Use your own words.
+
+Each quiz question needs:
+- question: one clear sentence of at most 120 characters, with exactly one right answer that will still be right next year.
+- answer: the right option, at most 40 characters.
+- wrong_options: exactly 3 wrong options of the same kind and about the same length. Each must be believable and clearly wrong.
+
+Every word and question also needs:
+- fact: one or two plain sentences that teach something surprising and will still be true next year. For a quiz question, add something new and don't just repeat the answer. News decides what you pick, but the fact itself must not be the news. Prefer founding stories and how a business works over share prices, rankings or who the current boss is. Use your own words.
 - category: ${CATEGORIES.map((c) => `${c.code} (${c.blurb})`).join('; ')}.
 - sector: the closest match from the allowed list.
-- difficulty: how hard the word is to guess for an ordinary adult in the target audience.
+- difficulty: how hard it is for an ordinary adult in the target audience.
 - source_url: the page from your search results that confirms the fact. Copy its address exactly.
-- news_note: for a puzzle that came from the news, one sentence for the reviewer on what happened and when. Otherwise null. Players never see this.
+- news_note: for an idea that came from the news, one sentence for the reviewer on what happened and when. Otherwise null. Players never see this.
 
-Leave out anything you could not confirm, private individuals, active court cases, politics, and anything unsuitable for teenagers. Fewer good puzzles are better than ${count} doubtful ones.
+Leave out anything you could not confirm, private individuals, active court cases, politics, and anything unsuitable for teenagers. A few good ones are better than the full number with doubtful ones.
 
 Also write a report for the person who reviews your drafts, in 3 to 5 plain sentences: which stories you looked at, which ones you used, what you left out and why, and anything they should double-check.
 
-These answers are already used, so choose others:
-${taken.join(', ')}`;
+These words are already used, so choose others:
+${taken.words.join(', ')}
+
+These questions are already used, so ask about something else:
+${taken.questions.join('\n')}`;
 }
 
-export async function draftPuzzles(ask: Ask, args: { model: string; region: RegionCode; count: number; taken: string[]; today: string }): Promise<DraftBatch> {
+export async function draftPuzzles(ask: Ask, args: { model: string; region: RegionCode; count: Wanted; taken: Taken; today: string }): Promise<DraftBatch> {
   const params: Params = {
     model: args.model,
     max_tokens: 32000,
@@ -93,8 +114,8 @@ export async function draftPuzzles(ask: Ask, args: { model: string; region: Regi
     if (reply.stop_reason !== 'end_turn') throw new Error(`No usable drafts: the model stopped with "${reply.stop_reason}"`);
     const text = reply.content.filter((b) => b.type === 'text').at(-1);
     if (!text) throw new Error('No usable drafts: empty reply');
-    const { puzzles, report } = ReplySchema.parse(JSON.parse(text.text));
-    return { drafts: puzzles, report, sources };
+    const { puzzles, questions, report } = ReplySchema.parse(JSON.parse(text.text));
+    return { drafts: [...puzzles, ...questions], report, sources };
   }
   throw new Error('No usable drafts: the search did not finish');
 }

@@ -5,7 +5,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { WORLD, allScopes, bizWord, countriesInScope, countryScope, dayKey, scopeKey, type BizWordPuzzle } from '@bizquest/game-engine';
+import {
+  GAME_TYPES, LOGO_TRIES, MAX_SWAPS, PUZZLE_BANK, WORLD, allScopes, bizWord, countriesInScope, countryScope, dayKey, getGame, gridSwap,
+  scopeKey, weave, type AnyPuzzle, type BizWordPuzzle, type GameStateBase, type GridPuzzle, type GridState,
+} from '@bizquest/game-engine';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -35,6 +38,8 @@ const account = (name: string, region: 'IN' | 'AU' = 'AU') => ({
 let asha: SupabaseBackend;
 let ben: SupabaseBackend;
 let bank: BizWordPuzzle[];
+let all: AnyPuzzle[];
+const words = (puzzles: AnyPuzzle[]) => puzzles.filter((p): p is BizWordPuzzle => p.gameType === 'bizword');
 
 beforeAll(async () => {
   await sql.connect();
@@ -42,7 +47,8 @@ beforeAll(async () => {
   ben = await phone();
   await asha.signUp(account('asha', 'IN'));
   await ben.signUp(account('ben'));
-  bank = await asha.puzzles();
+  all = await asha.puzzles();
+  bank = words(all);
 });
 afterAll(() => sql.end());
 
@@ -74,15 +80,15 @@ describe('puzzles and scores', () => {
 
   it('gives everyone in a region the same daily, once', async () => {
     const day = dayKey(new Date(), 'IN');
-    const puzzle = await asha.dailyPuzzle(countryScope('IN'), day);
-    expect((await asha.dailyPuzzle(countryScope('IN'), day)).id).toBe(puzzle.id);
-    const played = { gameType: 'bizword', puzzleId: puzzle.id, mode: 'daily' as const, dayKey: day, won: true, words: [puzzle.answer], hintsUsed: 1, points: 9999, durationMs: 70_000 };
+    const puzzle = (await asha.dailyPuzzle('bizword', countryScope('IN'), day)) as BizWordPuzzle;
+    expect((await asha.dailyPuzzle('bizword', countryScope('IN'), day)).id).toBe(puzzle.id);
+    const played = { gameType: 'bizword', puzzleId: puzzle.id, mode: 'daily' as const, dayKey: day, won: true, moves: [puzzle.answer], hintsUsed: 1, points: 9999, durationMs: 70_000 };
     const saved = await asha.recordResult(played);
     expect(saved.points).toBeLessThan(200); // the server's number, not the 9999 we sent
     await expect(asha.recordResult(played)).rejects.toThrow('already played');
-    expect((await asha.dailyResult(day, 'bizword'))?.id).toBe(saved.id);
+    expect((await asha.dailyResults(day)).map((r) => r.id)).toEqual([saved.id]);
     expect(await asha.stats()).toMatchObject({ totalPoints: saved.points, played: 1, won: 1, currentStreak: 1 });
-    expect(await ben.dailyResult(dayKey(new Date(), 'AU'), 'bizword')).toBeNull();
+    expect(await ben.dailyResults(dayKey(new Date(), 'AU'))).toEqual([]);
     const board = await ben.leaderboard({ countries: ['IN'] }, 200);
     expect(board.find((r) => r.username === `asha_${run}`)?.points).toBe(saved.points);
   });
@@ -101,9 +107,120 @@ describe('puzzles and scores', () => {
         if (!move.ok) throw new Error(move.error);
         state = move.state;
       }
-      const saved = await ben.recordResult({ gameType: 'bizword', puzzleId: puzzle.id, mode: 'practice', won: true, words, hintsUsed: state.hintsUsed, points: 0, durationMs });
+      const saved = await ben.recordResult({ gameType: 'bizword', puzzleId: puzzle.id, mode: 'practice', won: true, moves: words, hintsUsed: state.hintsUsed, points: 0, durationMs });
       expect([saved.won, saved.points, saved.guesses], `${puzzle.answer} round ${i}`).toEqual([state.status === 'won', bizWord.score(state, puzzle).total, words.length]);
     }
+  });
+});
+
+describe('the other games', () => {
+  it('has the same puzzles in the database as in the app', () => {
+    const byId = (a: AnyPuzzle, b: AnyPuzzle) => (a.id < b.id ? -1 : 1);
+    const plain = (list: AnyPuzzle[]) => list.map((p) => (p.gameType === 'bizword' ? { ...p, maxGuesses: 6 } : p)).sort(byId);
+    const shipped = new Set(PUZZLE_BANK.map((p) => p.id));
+    expect(plain(all.filter((p) => shipped.has(p.id)))).toEqual(plain(PUZZLE_BANK));
+  });
+
+  /** Plays a round in the engine, then checks the server gives the same result. */
+  async function same(p: AnyPuzzle, moves: unknown[], hints: number, durationMs: number) {
+    const game = getGame(p.gameType);
+    let state = game.start(p, 0) as GameStateBase;
+    for (let h = 0; h < hints; h++) state = game.useHint(state, p).state;
+    for (const move of moves) {
+      const next = game.applyMove(state, p, move, durationMs);
+      if (!next.ok) throw new Error(next.error);
+      state = next.state;
+    }
+    const saved = await ben.recordResult({
+      gameType: p.gameType, puzzleId: p.id, mode: 'practice', won: true, moves: game.log(state), hintsUsed: state.hintsUsed, points: 0, durationMs,
+    });
+    expect([saved.won, saved.points], `${p.id} ${JSON.stringify(moves)}`).toEqual([state.status === 'won', game.score(state, p).total]);
+  }
+
+  it('scores quiz and logo rounds like the game engine', async () => {
+    const quizzes = all.filter((p) => p.gameType === 'quiz');
+    for (const [i, p] of quizzes.slice(0, 24).entries()) {
+      await same(p, [{ type: 'answer', option: i % 4 ? p.answer : p.options[1] }], i % 2, [9999, 10_000, 20_000][i % 3]!);
+    }
+    const logos = all.filter((p) => p.gameType === 'logos');
+    for (const [i, p] of logos.slice(0, 24).entries()) {
+      const wrong = i % (LOGO_TRIES + 1);
+      const picks = p.options.slice(1, 1 + wrong);
+      if (wrong < LOGO_TRIES) picks.push(p.answer);
+      await same(p, picks.map((option) => ({ type: 'pick', option })), i % 3, [14_999, 15_000, 30_000][i % 3]!);
+    }
+  });
+
+  /** Swaps that solve the grid, after `wasted` pointless ones. Null means keep wasting until the swaps run out. */
+  function swaps(p: GridPuzzle, wasted: number | null) {
+    const goal = weave(p.words)!;
+    let s: GridState = gridSwap.start(p, 0);
+    const out: { type: 'swap'; a: number; b: number }[] = [];
+    while (s.status === 'playing') {
+      const wrong = [...goal].map((_, i) => i).filter((i) => s.cells[i] !== goal[i]);
+      const pairs = wrong.flatMap((a) => wrong.filter((b) => b !== a).map((b) => ({ a, b })));
+      const useful = pairs.filter(({ a, b }) => s.cells[b] === goal[a]);
+      const useless = pairs.find(({ a, b }) => s.cells[b] !== goal[a] && s.cells[a] !== goal[b]);
+      const waste = (wasted === null || out.length < wasted) && useless;
+      const pick = waste || (useful.find(({ a, b }) => s.cells[a] === goal[b]) ?? useful[0]!);
+      const move = { type: 'swap' as const, ...pick };
+      const r = gridSwap.applyMove(s, p, move, 0);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      out.push(move);
+    }
+    return out;
+  }
+
+  it('replays grid swaps like the game engine', async () => {
+    const grids = all.filter((p) => p.gameType === 'gridswap');
+    for (const [i, p] of grids.slice(0, 20).entries()) {
+      await same(p, swaps(p, i % 5 === 4 ? null : i % 5), i % 4, [119_999, 120_000, 300_000][i % 3]!);
+    }
+    expect(swaps(grids[0]!, null)).toHaveLength(MAX_SWAPS);
+  });
+
+  it('has a daily for every game, each counted once', async () => {
+    const day = dayKey(new Date(), 'AU');
+    for (const game of GAME_TYPES) expect((await ben.dailyPuzzle(game, WORLD, day)).gameType).toBe(game);
+    const p = await ben.dailyPuzzle('quiz', WORLD, day);
+    if (p.gameType !== 'quiz') throw new Error('not a quiz');
+    const round = { gameType: 'quiz', puzzleId: p.id, mode: 'daily' as const, dayKey: day, won: true, moves: [p.answer], hintsUsed: 0, points: 0, durationMs: 1 };
+    await ben.recordResult(round);
+    await expect(ben.recordResult(round)).rejects.toThrow('already played');
+    expect((await ben.dailyResults(day)).map((r) => r.gameType)).toEqual(['quiz']);
+  });
+
+  it('duels in any game', async () => {
+    const made = await asha.online.create('quiz', 'compete', WORLD, { length: 6 });
+    await ben.online.join(made.code);
+    const p = (await asha.online.start(made.id)).puzzle!;
+    if (p.gameType !== 'quiz') throw new Error('not a quiz');
+    await asha.online.submit(made.id, [p.answer], 0);
+    expect(await ben.online.submit(made.id, [p.options.find((o) => o !== p.answer)!], 0)).toMatchObject({ status: 'finished', players: [{}, { points: 0 }] });
+  });
+});
+
+describe('guest play', () => {
+  it('counts free games and moves the rounds to a new account', async () => {
+    const cara = await phone();
+    const { GUEST_GAMES, guestStatus, moveGuestRounds, recordGuestRound } = await import('../src/services/guest');
+    const play = (p: AnyPuzzle, moves: string[], points: number) =>
+      recordGuestRound({ gameType: p.gameType, puzzleId: p.id, mode: 'practice', won: true, moves, hintsUsed: 0, points, durationMs: 200_000 });
+    expect((await guestStatus()).gamesLeft).toBe(GUEST_GAMES);
+    const questions = all.filter((p) => p.gameType === 'quiz').slice(0, 5);
+    for (const q of questions) await play(q, [q.answer], 20);
+    expect((await guestStatus()).gamesLeft).toBe(GUEST_GAMES - 1);
+    for (const w of bank.slice(0, GUEST_GAMES - 1)) await play(w, [w.answer], 60);
+    expect((await guestStatus()).gamesLeft).toBe(0);
+
+    await cara.signUp(account('cara'));
+    await moveGuestRounds(cara);
+    const stats = await cara.stats();
+    expect(stats).toMatchObject({ played: GUEST_GAMES + 4, won: GUEST_GAMES + 4 });
+    expect(await guestStatus()).toMatchObject({ gamesLeft: 0, points: 0 }); // the free games don't come back
+    await moveGuestRounds(cara);
+    expect((await cara.stats()).played).toBe(stats.played);
   });
 });
 
@@ -112,14 +229,14 @@ describe('online duels', () => {
     b.online.submit(id, [...Array.from({ length: wrong }, (_, n) => String.fromCharCode(65 + n).repeat(p.answer.length)), p.answer], 0);
 
   it('plays a duel between two phones', async () => {
-    const made = await asha.online.create('compete', WORLD, { length: 6 });
+    const made = await asha.online.create('bizword', 'compete', WORLD, { length: 6 });
     expect(made).toMatchObject({ status: 'waiting', puzzle: null });
     await expect(asha.online.start(made.id)).rejects.toThrow('Wait for a friend');
     await expect(ben.online.get(made.id)).rejects.toThrow('not in this match');
     await expect(ben.online.join('ZZZZZZ')).rejects.toThrow('No open duel');
     await ben.online.join(made.code.toLowerCase());
     await expect(ben.online.start(made.id)).rejects.toThrow('Only the host');
-    const puzzle = (await asha.online.start(made.id)).puzzle!;
+    const puzzle = (await asha.online.start(made.id)).puzzle as BizWordPuzzle;
     expect(puzzle.answer).toHaveLength(6);
 
     await play(asha, made.id, puzzle);
@@ -134,22 +251,22 @@ describe('online duels', () => {
   });
 
   it('lets a player leave without spoiling it for the other', async () => {
-    const made = await ben.online.create('compete', WORLD, {});
+    const made = await ben.online.create('bizword', 'compete', WORLD, {});
     await asha.online.join(made.code);
-    const puzzle = (await ben.online.start(made.id)).puzzle!;
+    const puzzle = (await ben.online.start(made.id)).puzzle as BizWordPuzzle;
     await asha.online.leave(made.id);
     expect(await play(ben, made.id, puzzle)).toMatchObject({ status: 'finished', players: [{ forfeited: false }, { forfeited: true, points: 0 }] });
   });
 
   it('closes the lobby when the host leaves, and counts out players who vanish', async () => {
-    const lobby = await asha.online.create('collaborate', WORLD, {});
+    const lobby = await asha.online.create('bizword', 'collaborate', WORLD, {});
     await ben.online.join(lobby.code);
     await asha.online.leave(lobby.id);
     expect((await ben.online.get(lobby.id)).status).toBe('cancelled');
 
-    const made = await asha.online.create('compete', WORLD, {});
+    const made = await asha.online.create('bizword', 'compete', WORLD, {});
     await ben.online.join(made.code);
-    await play(asha, made.id, (await asha.online.start(made.id)).puzzle!);
+    await play(asha, made.id, (await asha.online.start(made.id)).puzzle as BizWordPuzzle);
     await sql.query(`update public.matches set started_at = now() - interval '31 minutes' where id = $1`, [made.id]);
     expect(await asha.online.get(made.id)).toMatchObject({ status: 'finished', players: [{ forfeited: false }, { forfeited: true }] });
   });
@@ -173,11 +290,11 @@ describe('content feed', () => {
     const queue = (await admin.from('puzzle_candidates').select('*').eq('status', 'pending')).data!;
     const draft = queue[0]!;
     const answer = draft.payload.answer as string;
-    expect((await asha.puzzles()).some((p) => p.answer === answer)).toBe(false);
+    expect(words(await asha.puzzles()).some((p) => p.answer === answer)).toBe(false);
     const edited = await admin.from('puzzle_candidates').update({ fact: 'Edited by a person.' }).eq('id', draft.id);
     expect(edited.error).toBeNull();
     expect((await admin.rpc('review_candidate', { p_id: draft.id, p_approve: true })).error).toBeNull();
-    expect((await asha.puzzles()).find((p) => p.answer === answer)?.fact).toBe('Edited by a person.');
+    expect(words(await asha.puzzles()).find((p) => p.answer === answer)?.fact).toBe('Edited by a person.');
 
     // The admin page can also swap a scheduled day.
     const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);

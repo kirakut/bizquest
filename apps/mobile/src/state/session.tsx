@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { backend, type SignUpInput, type UserProfile } from '../services';
+import { moveGuestRounds } from '../services/guest';
 
 interface SessionValue {
   user: UserProfile | null;
@@ -25,8 +26,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => setUser(await backend.signIn(email, password)), []);
-  const signUp = useCallback(async (input: SignUpInput) => setUser(await backend.signUp(input)), []);
+  /** Guest rounds are saved first, so the home screen already counts them. */
+  const enter = useCallback(async (next: UserProfile) => {
+    await moveGuestRounds(backend).catch(() => undefined);
+    setUser(next);
+  }, []);
+  const signIn = useCallback(async (email: string, password: string) => enter(await backend.signIn(email, password)), [enter]);
+  const signUp = useCallback(async (input: SignUpInput) => enter(await backend.signUp(input)), [enter]);
   const signOut = useCallback(async () => {
     await backend.signOut();
     setUser(null);

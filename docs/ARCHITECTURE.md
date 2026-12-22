@@ -3,16 +3,16 @@
 ## Design rules that keep it scalable
 
 1. **Game rules live in one package, with no UI and no network code.**
-   `packages/game-engine` holds BizWord, scoring, puzzle choice, matches and
+   `packages/game-engine` holds the four games, scoring, puzzle choice, matches and
    username rules. The app, the admin page and the content feed all import it.
-   Scoring is repeated once, in SQL (`score_bizword`), so the database can
+   Scoring is repeated once, in SQL (`score_round`), so the database can
    referee; `apps/mobile/test/cloud.test.ts` checks both give the same points.
 
 2. **Every game is a plugin.** A game implements `GamePlugin`
-   (`start`, `applyMove`, `useHint`, `score`, `validatePuzzle`) and registers
+   (`start`, `applyMove`, `useHint`, `score`, `log`, `validatePuzzle`) and registers
    itself. Scoring, results, leaderboards, matches and the database only know
-   the plugin id (`bizword`), so Grid Swap, Logo Guess and quizzes slot in
-   without touching them. The database stores game-specific puzzle fields in a
+   the plugin id (such as `bizword`). A new game needs a plugin, a board, and its
+   checks and scoring in SQL (`puzzle_problem`, `score_round`). The database stores game-specific puzzle fields in a
    `payload` JSON column for the same reason.
 
 3. **Screens talk to a `Backend` interface, never to a database.**
@@ -39,7 +39,7 @@
 | 1. Cloud accounts | `supabase start` locally, then Supabase free tier for test. Same app with `.env` set. | Free |
 | 2. Store beta | EAS builds (test/UAT APKs), Play Console internal testing, Supabase Pro for prod | ~US$25/month + one-off US$25 Play fee |
 | 3. Online multiplayer | Built: duels by code, refereed by database functions; phones check for updates every 3 seconds. Next: matching with strangers, Supabase Realtime | Included in Supabase plan up to large scale |
-| 4. Scale | Answers served by an Edge Function after each guess (anti-cheat), leaderboard materialised views or Redis, CDN for logo images | Grows with users |
+| 4. Scale | Answers served by an Edge Function after each guess (anti-cheat), leaderboard materialised views or Redis | Grows with users |
 
 ## Known prototype limits (deliberate)
 

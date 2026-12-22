@@ -1,8 +1,8 @@
 # BizQuest (prototype)
 
-A mobile game for learning business while you play. The first game, **BizWord**,
-is a daily 5 to 8 letter business word puzzle with hints and a "Did you know?"
-fact after every round. Players pick a region (India, Australia, US, UK), earn
+A mobile game for learning business while you play, with a "Did you know?" fact
+after every round. There are four games: **BizWord** (guess the business word),
+**Business Quiz**, **Logo Guess** and **Grid Swap**. Players pick a region (India, Australia, US, UK), earn
 points, keep a streak, climb a leaderboard and can duel friends on one phone.
 
 It runs entirely on your phone with no server and no cost, or against a
@@ -13,14 +13,17 @@ Supabase backend with shared accounts, leaderboards and online duels. See
 
 | Area | Works now | Comes later |
 | --- | --- | --- |
+| Guest play | 5 free games without an account (five quiz questions count as one). Then the app asks for sign-up, and guest points move to the new account. | |
 | Accounts | Sign up / sign in / sign out with email, password, mobile number, username, region. Offensive usernames blocked. Saved on the phone, or in Supabase. | SMS check of the mobile number |
 | Choose your game | Pick the game type, a category (Companies, Markets & money, Business ideas, Business basics), a sector, the number of letters (5 to 8) and the difficulty (Simple, Medium, Hard) | More categories as content grows |
 | Region of interest | Puzzles from a country, a continent, a business region (Asia-Pacific, Americas, EMEA) or the whole world; shown on Home, the setup screen, Duel and Profile | More countries: one line each in `geography/scope.ts` |
 | BizWord | Daily puzzle for your region of interest (changes at your midnight), practice rounds, 11 to 14 hints per puzzle (3 points each), fact card, scoring. 69 puzzles. Admin page and weekly drafts per region with Supabase. | More puzzles every week |
+| Business Quiz | One question, four options, one try, 50:50 hint. 49 questions. | |
+| Logo Guess | Name the company from its brand colours and clues that describe the logo. 37 companies. Real logos are never shown, because they are trademarks. | Licensed artwork, if wanted |
+| Grid Swap | Swap letters to fix six crossing words in 15 moves. 43 grids. | More grids: `npm --workspace packages/game-engine run generate-grids` |
 | Points | Points, streak, played/won | Weekly and monthly boards |
 | Leaderboard | Your country, continent, business region or the whole world (sample players marked "sample"). Live with Supabase. | Weekly and monthly boards |
 | Multiplayer | Duel on one phone, 2 to 4 players, compete or team up, cancel any time. With Supabase, duel friends on their own phones with a 6-character code. | Matches with strangers |
-| Game types | Catalogue shows Grid Swap, Logo Guess, Business Quiz as "Soon" | Each is a plugin in the game engine |
 | Premium | Placeholder card in Profile | Payments |
 | Environments | `EXPO_PUBLIC_APP_ENV` = local / test / uat / prod, EAS build profiles | Separate Supabase projects per environment |
 
@@ -29,12 +32,12 @@ Supabase backend with shared accounts, leaderboards and online duels. See
 ```
 apps/mobile/            React Native + Expo app (TypeScript, Expo Router)
   src/app/              Screens (one file per screen)
-  src/components/       BizWord board and shared UI
+  src/components/       One board per game and shared UI
   src/services/         Backend interface + "on this phone" and Supabase versions
 apps/admin/             Admin page: review drafts, edit puzzles and facts, daily calendar (React)
 packages/content-feed/  Weekly job that drafts puzzles per region
 packages/game-engine/   All game rules, scoring, puzzles, matches, profile checks.
-                        No UI code, so the server can reuse it. 28 unit tests.
+                        No UI code, so the server can reuse it. 35 unit tests.
 supabase/               Database schema, security rules, seed puzzles, schema tests
 .github/workflows/      CI: tests, content check, type check, schema check, Android build
 docs/                   Architecture and growth path
@@ -76,8 +79,8 @@ npm run export-seed       # rebuild supabase/seed.sql from the puzzle bank
 ## Adding puzzles
 
 With Supabase, use the admin page (`npm run admin`). For the phone-only version,
-edit `packages/game-engine/src/content/bizword-puzzles.ts`, then run
-`npm run validate-content`. Each puzzle needs an answer of 5 to 8 letters,
+edit the files in `packages/game-engine/src/content`, then run
+`npm run validate-content` and `npm run export-seed`. A BizWord puzzle needs an answer of 5 to 8 letters,
 one or more written hints (vague first; letter hints are added automatically),
 a fact, a category, a sector, a difficulty and regions (`GLOBAL` shows everywhere).
 

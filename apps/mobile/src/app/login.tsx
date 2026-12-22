@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { REGIONS, type RegionCode } from '@bizquest/game-engine';
 
 import { Button, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
 import { env } from '../config/env';
 import { colors, space } from '../config/theme';
+import { GUEST_GAMES } from '../services/guest';
+import { useGuest } from '../state/guest';
 import { useSession } from '../state/session';
 
 export default function LoginScreen() {
   const { signIn, signUp } = useSession();
+  const guest = useGuest();
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,8 +39,22 @@ export default function LoginScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.logo}>BizQuest</Text>
-        <Text style={styles.tagline}>Daily business word puzzles. Learn a fact every round.</Text>
+        <Text style={styles.tagline}>Business puzzles and quizzes. Learn a fact every round.</Text>
       </View>
+      {guest && guest.gamesLeft > 0 ? (
+        <View style={{ gap: space(1) }}>
+          <Button
+            label={guest.gamesLeft === GUEST_GAMES ? `Play ${GUEST_GAMES} games free, no account` : `Keep playing (${guest.gamesLeft} free ${guest.gamesLeft === 1 ? 'game' : 'games'} left)`}
+            kind="secondary"
+            onPress={() => router.push('/play/practice')}
+          />
+          {guest.points > 0 ? <Text style={styles.footer}>You have {guest.points} points. Create an account to keep them.</Text> : null}
+        </View>
+      ) : guest ? (
+        <Text style={styles.tagline}>
+          You&apos;ve played your {GUEST_GAMES} free games. Create a free account to keep playing{guest.points > 0 ? ` and keep your ${guest.points} points` : ''}.
+        </Text>
+      ) : null}
       <Card>
         <View style={styles.tabs}>
           <Chip label="Create account" selected={mode === 'signup'} onPress={() => setMode('signup')} />

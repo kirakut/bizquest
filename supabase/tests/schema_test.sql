@@ -70,6 +70,14 @@ begin
     $q$select public.submit_result('bw-g-002', 'practice', array['MARGIN', 'MARGIN', 'PROFIT'], 0, 1000)$q$,
     $q$select public.submit_result('bw-g-002', 'practice', array['ASSET', 'PROFIT'], 0, 1000)$q$,
     $q$select public.submit_result('bw-g-002', 'practice', array['PROFIT'], -5, 1000)$q$,
+    -- the other games: two answers, too many hints, an unfinished round, swapping a hole, moving on after winning
+    $q$select public.submit_result('qz-g-001', 'practice', array['Back to basics', 'Business to business'], 0, 1000)$q$,
+    $q$select public.submit_result('qz-g-001', 'practice', array['Business to business'], 2, 1000)$q$,
+    $q$select public.submit_result('lg-g-001', 'practice', array['Honda'], 0, 1000)$q$,
+    $q$select public.submit_result('lg-g-001', 'practice', array['Toyota', 'Honda'], 0, 1000)$q$,
+    $q$select public.submit_result('gs-g-001', 'practice', array_fill('6-8'::text, array[15]), 0, 1000)$q$,
+    $q$select public.submit_result('gs-g-001', 'practice', array['0-99'], 0, 1000)$q$,
+    $q$select public.submit_result('gs-g-001', 'practice', array['drop'], 0, 1000)$q$,
     -- peek at tomorrow, the schedule, drafts or matches
     format($q$select public.get_daily('country:IN', %L)$q$, today + 1),
     $q$select public.schedule_dailies(7)$q$,
@@ -119,7 +127,7 @@ insert into public.puzzle_candidates (regions, category, sector, difficulty, fac
 select public.schedule_dailies(14);
 reset role;
 do $$ begin
-  assert (select count(*) from public.daily_puzzles where day >= (now() at time zone 'UTC')::date) >= 14 * 12, 'two weeks for all 12 scopes';
+  assert (select count(*) from public.daily_puzzles where day >= (now() at time zone 'UTC')::date) >= 14 * 12 * 4, 'two weeks for all 12 scopes and 4 games';
   assert not exists (select 1 from public.daily_puzzles group by scope, puzzle_id having count(*) > 1), 'no repeats while fresh puzzles remain';
   assert not exists (select 1 from public.daily_puzzles d join public.puzzles p on p.id = d.puzzle_id join public.scopes s on s.key = d.scope
                      where not (p.regions @> array['GLOBAL'] or p.regions && s.countries)), 'dailies match their region';
@@ -148,6 +156,29 @@ begin
   assert not exists (select 1 from public.daily_puzzles d join public.puzzles p on p.id = d.puzzle_id
                      where not p.active and d.day > current_date + 2), 'retired puzzle unscheduled';
   assert public.schedule_dailies(14) > 0, 'admin refills the gap';
+end $$;
+
+-- Broken puzzles of any game are refused, whoever saves them.
+do $$ declare
+  bad record;
+begin
+  for bad in select * from (values
+    ('quiz', '{"question":"Q?","options":["A","B","C","a"],"answer":"A"}'),
+    ('quiz', '{"question":"Q?","options":["A","B","C","D"],"answer":"E"}'),
+    ('quiz', '{"question":" ","options":["A","B","C","D"],"answer":"A"}'),
+    ('quiz', '{"question":"what does b2b stand for? ","options":["A","B","C","D"],"answer":"A"}'), -- already live
+    ('logos', '{"options":["A","B","C","D","E","F"],"answer":"A","colors":["red","#FFFFFF"],"clues":["x","y","z"]}'),
+    ('logos', '{"options":["Acme","B","C","D","E","F"],"answer":"Acme","colors":["#000000","#FFFFFF"],"clues":["x","y","not acme"]}'),
+    ('gridswap', '{"words":["ASSET","AUDIT","BRAND","YIELD","INDEX","HEDGE"],"start":"ABCDEF.G.HIJKLMN.O.PQRSTU"}'),
+    ('chess', '{}')
+  ) v(game, payload) loop
+    begin
+      insert into public.puzzles (id, game_type, regions, category, sector, difficulty, fact, payload)
+      values ('bad', bad.game, array['GLOBAL'], 'ideas', 'General', 'easy', 'f', bad.payload::jsonb);
+    exception when check_violation or unique_violation then continue;
+    end;
+    raise exception 'ACCEPTED a broken % puzzle: %', bad.game, bad.payload;
+  end loop;
 end $$;
 reset role;
 

@@ -1,13 +1,14 @@
-import { allScopes, parseScopeKey, puzzlesForScope, scopeKey, scopeLabel } from '@bizquest/game-engine';
+import { allScopes, parseScopeKey, puzzlesForScope, scopeKey, scopeLabel, type GameType } from '@bizquest/game-engine';
 import { useCallback, useEffect, useState } from 'react';
 
-import { allRows, db, message, unwrap, type Puzzle } from './db';
+import { GAMES, allRows, db, label, message, unwrap, type Puzzle } from './db';
 
 const DAYS = 28;
 
 /** The next four weeks of daily puzzles for each region of interest. */
 export function Schedule() {
   const [scope, setScope] = useState('country:IN');
+  const [game, setGame] = useState<GameType>('bizword');
   const [puzzles, setPuzzles] = useState<Puzzle[]>([]);
   const [days, setDays] = useState<Map<string, string>>(new Map());
   const [note, setNote] = useState<string | null>(null);
@@ -23,12 +24,12 @@ export function Schedule() {
 
   const load = useCallback(async () => {
     const [bank, rows] = await Promise.all([
-      allRows<Puzzle>((from, to) => db.from('puzzles').select('*').eq('game_type', 'bizword').order('id').range(from, to)),
-      db.from('daily_puzzles').select('day, puzzle_id').eq('scope', scope).eq('game_type', 'bizword').gte('day', today).then(unwrap),
+      allRows<Puzzle>((from, to) => db.from('puzzles').select('*').eq('game_type', game).order('id').range(from, to)),
+      db.from('daily_puzzles').select('day, puzzle_id').eq('scope', scope).eq('game_type', game).gte('day', today).then(unwrap),
     ]);
     setPuzzles(bank);
     setDays(new Map(((rows ?? []) as { day: string; puzzle_id: string }[]).map((r) => [r.day, r.puzzle_id])));
-  }, [scope, today]);
+  }, [scope, game, today]);
 
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
@@ -50,20 +51,25 @@ export function Schedule() {
   const fill = () =>
     run(async () => {
       const n = unwrap(await db.rpc('schedule_dailies', { p_days: DAYS })) as number;
-      setNote(n ? `Filled ${n} empty days across all regions.` : 'Every region is already full for four weeks.');
+      setNote(n ? `Filled ${n} empty days across all games and regions.` : 'Every region is already full for four weeks.');
     });
   const swap = (day: string, puzzle_id: string) =>
-    run(async () => unwrap(await db.from('daily_puzzles').upsert({ day, scope, game_type: 'bizword', puzzle_id })));
+    run(async () => unwrap(await db.from('daily_puzzles').upsert({ day, scope, game_type: game, puzzle_id })));
 
   const pool = puzzlesForScope(
-    puzzles.map((p) => ({ ...p, gameType: 'bizword' })),
+    puzzles.map((p) => ({ ...p, gameType: game })),
     parseScopeKey(scope)!,
-  ).sort((a, b) => a.payload.answer.localeCompare(b.payload.answer));
+  ).sort((a, b) => label(a).localeCompare(label(b)));
 
   return (
     <>
       <header className="bar">
         <h1>Daily puzzles</h1>
+        <select aria-label="Game" value={game} onChange={(e) => setGame(e.target.value as GameType)}>
+          {GAMES.map((g) => (
+            <option key={g.id} value={g.id}>{g.name}</option>
+          ))}
+        </select>
         <select aria-label="Region of interest" value={scope} onChange={(e) => setScope(e.target.value)}>
           {allScopes().map((g) => (
             <optgroup key={g.title} label={g.title}>
@@ -92,12 +98,12 @@ export function Schedule() {
                   <td className="nowrap">{new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })}</td>
                   <td>
                     {i < 2 ? (
-                      <strong>{p?.payload.answer ?? 'Chosen when first played'}</strong>
+                      <strong>{(p && label(p)) ?? 'Chosen when first played'}</strong>
                     ) : (
                       <select aria-label={`Puzzle for ${day}`} value={id ?? ''} disabled={busy} onChange={(e) => swap(day, e.target.value)}>
                         {id ? null : <option value="">Empty</option>}
                         {pool.filter((x) => x.active || x.id === id).map((x) => (
-                          <option key={x.id} value={x.id}>{x.payload.answer}</option>
+                          <option key={x.id} value={x.id}>{label(x)}</option>
                         ))}
                       </select>
                     )}

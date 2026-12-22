@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIZWORD_PUZZLES,
+  GRID_PUZZLES,
+  LOGO_PUZZLES,
+  QUIZ_QUESTIONS,
+  cluesShown,
+  fiftyFifty,
+  gridMarks,
+  gridSwap,
+  logoGuess,
+  quiz,
+  shuffled,
+  weave,
   bizWord,
   cancelMatch,
   createMatch,
@@ -27,6 +38,7 @@ import {
   validatePhone,
   validateUsername,
   type BizWordPuzzle,
+  type GridPuzzle,
 } from '../src/index';
 
 const puzzle: BizWordPuzzle = {
@@ -265,4 +277,84 @@ describe('regions of interest', () => {
     for (const s of scopesForCountry('IN')) expect(parseScopeKey(scopeKey(s))).toEqual(s);
     expect(parseScopeKey('country:XX')).toBeNull();
   });
+});
+
+describe('Business Quiz', () => {
+  const p = QUIZ_QUESTIONS.find((x) => x.difficulty === 'medium')!;
+  it('scores one try, with speed and 50:50', () => {
+    let s = quiz.start(p, 0);
+    s = quiz.useHint(s, p).state;
+    expect(quiz.useHint(s, p).hint).toBeNull();
+    const won = quiz.applyMove(s, p, { type: 'answer', option: p.answer }, 12_000);
+    expect(won.ok && quiz.score(won.state, p).total).toBe(30 + 5 - 10);
+    const lost = quiz.applyMove(s, p, { type: 'answer', option: p.options[1]! }, 1);
+    expect(lost.ok && [lost.state.status, quiz.score(lost.state, p).total]).toEqual(['lost', 0]);
+    expect(quiz.applyMove(s, p, { type: 'answer', option: 'Nope' }, 1).ok).toBe(false);
+  });
+  it('50:50 never removes the answer, and the shuffle spreads answers around', () => {
+    const spots = [0, 0, 0, 0];
+    for (const x of QUIZ_QUESTIONS) {
+      expect(fiftyFifty(x)).toHaveLength(2);
+      expect(fiftyFifty(x)).not.toContain(x.answer);
+      spots[shuffled(x).indexOf(x.answer)]!++;
+    }
+    expect(Math.min(...spots)).toBeGreaterThan(4);
+  });
+});
+
+describe('Logo Guess', () => {
+  const p = LOGO_PUZZLES.find((x) => x.difficulty === 'easy')!;
+  it('reveals a clue per wrong pick or hint, up to three', () => {
+    let s = logoGuess.start(p, 0);
+    expect(cluesShown(s)).toBe(1);
+    s = logoGuess.useHint(s, p).state;
+    const next = logoGuess.applyMove(s, p, { type: 'pick', option: p.options[1]! }, 1);
+    if (!next.ok) throw new Error(next.error);
+    expect(cluesShown(next.state)).toBe(3);
+    expect(logoGuess.useHint(next.state, p).hint).toBeNull();
+    expect(logoGuess.applyMove(next.state, p, { type: 'pick', option: p.options[1]! }, 1).ok).toBe(false);
+    const won = logoGuess.applyMove(next.state, p, { type: 'pick', option: p.answer }, 16_000);
+    expect(won.ok && logoGuess.score(won.state, p).total).toBe(20 + 5 - 5);
+  });
+});
+
+describe('Grid Swap', () => {
+  /** Puts at least one letter right per swap, two when possible. */
+  function solve(p: GridPuzzle) {
+    const goal = weave(p.words)!;
+    let s = gridSwap.start(p, 0);
+    while (s.status === 'playing') {
+      const wrong = [...goal].map((_, i) => i).filter((i) => s.cells[i] !== goal[i]);
+      const pairs = wrong.flatMap((a) => wrong.filter((b) => b !== a && s.cells[b] === goal[a]).map((b) => ({ a, b })));
+      const { a, b } = pairs.find((x) => s.cells[x.a] === goal[x.b]) ?? pairs[0]!;
+      const r = gridSwap.applyMove(s, p, { type: 'swap', a, b }, 1000);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+    }
+    return s;
+  }
+  it('every grid can be solved inside the swap limit', () => {
+    for (const p of GRID_PUZZLES) expect(solve(p).status, p.id).toBe('won');
+  });
+  it('green letters and holes stay put, and hints point at a wrong cell', () => {
+    const p = GRID_PUZZLES[0]!;
+    const goal = weave(p.words)!;
+    const s = gridSwap.start(p, 0);
+    const right = [...goal].findIndex((c, i) => c !== '.' && s.cells[i] === c);
+    const wrong = [...goal].findIndex((c, i) => s.cells[i] !== c);
+    expect(gridSwap.applyMove(s, p, { type: 'swap', a: right, b: wrong }, 0).ok).toBe(false);
+    expect(gridSwap.applyMove(s, p, { type: 'swap', a: 6, b: wrong }, 0).ok).toBe(false);
+    expect(gridMarks(s.cells, p)[right]).toBe('correct');
+    expect(gridMarks(goal, p).filter((m) => m === 'correct')).toHaveLength(21);
+    expect(gridSwap.useHint(s, p).hint).toContain(`should be ${goal[wrong]}`);
+  });
+  it('rejects words that do not cross', () => {
+    const p = GRID_PUZZLES[0]!;
+    expect(gridSwap.validatePuzzle({ ...p, words: [...p.words].reverse() }).length).toBeGreaterThan(0);
+  });
+});
+
+it('word length only narrows BizWord', () => {
+  expect(countMatching(QUIZ_QUESTIONS, WORLD, { length: 5 })).toBe(countMatching(QUIZ_QUESTIONS, WORLD, {}));
+  expect(countMatching(BIZWORD_PUZZLES, WORLD, { length: 5 })).toBeLessThan(countMatching(BIZWORD_PUZZLES, WORLD, {}));
 });

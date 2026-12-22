@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { dayKey, scopeKey, validateEmail, validatePassword, validatePhone, validateUsername, type BizWordPuzzle, type MatchMode, type RegionCode, type Scope } from '@bizquest/game-engine';
+import { GAME_TYPES, dayKey, scopeKey, validateEmail, validatePassword, validatePhone, validateUsername, type AnyPuzzle, type GameType, type MatchMode, type RegionCode, type Scope } from '@bizquest/game-engine';
 
 import { computeStats } from '../stats';
 import {
@@ -69,27 +69,27 @@ function toResult(r: ResultRow): GameResult {
 
 interface PuzzleRow {
   id: string;
+  game_type: AnyPuzzle['gameType'];
   regions: RegionCode[];
-  category: BizWordPuzzle['category'];
-  sector: BizWordPuzzle['sector'];
-  difficulty: BizWordPuzzle['difficulty'];
+  category: AnyPuzzle['category'];
+  sector: AnyPuzzle['sector'];
+  difficulty: AnyPuzzle['difficulty'];
   fact: string;
-  payload: { answer: string; hints: string[]; maxGuesses?: number };
+  /** The game's own fields, checked by the database (puzzle_problem). */
+  payload: Record<string, unknown>;
 }
 
-function toPuzzle(r: PuzzleRow): BizWordPuzzle {
+function toPuzzle(r: PuzzleRow): AnyPuzzle {
   return {
     id: r.id,
-    gameType: 'bizword',
     regions: r.regions,
     category: r.category,
     sector: r.sector,
     difficulty: r.difficulty,
     fact: r.fact,
-    answer: r.payload.answer,
-    hints: r.payload.hints,
-    maxGuesses: r.payload.maxGuesses,
-  };
+    ...r.payload,
+    gameType: r.game_type,
+  } as AnyPuzzle;
 }
 
 interface MatchRow {
@@ -108,7 +108,7 @@ function toMatch(r: MatchRow): OnlineMatch {
 
 const OFFLINE = 'Can\u2019t reach BizQuest. Check your internet connection and try again.';
 const PROFILE_CACHE = 'bq.v1.cloud.profile';
-const PUZZLE_CACHE = 'bq.v1.cloud.puzzles';
+const PUZZLE_CACHE = 'bq.v2.cloud.puzzles';
 /** Supabase returns at most 1000 rows per request. */
 const PAGE = 1000;
 
@@ -214,13 +214,13 @@ export class SupabaseBackend implements Backend {
     return me!;
   }
 
-  async puzzles(): Promise<BizWordPuzzle[]> {
+  async puzzles(): Promise<AnyPuzzle[]> {
     try {
       const rows = await this.fetchAll<PuzzleRow>((from, to) =>
         this.db
           .from('puzzles')
-          .select('id, regions, category, sector, difficulty, fact, payload')
-          .eq('game_type', 'bizword')
+          .select('id, game_type, regions, category, sector, difficulty, fact, payload')
+          .in('game_type', GAME_TYPES)
           .eq('active', true)
           .order('id')
           .range(from, to),
@@ -230,13 +230,13 @@ export class SupabaseBackend implements Backend {
       return puzzles;
     } catch (e) {
       const cached = await AsyncStorage.getItem(PUZZLE_CACHE);
-      if (cached) return JSON.parse(cached) as BizWordPuzzle[];
+      if (cached) return JSON.parse(cached) as AnyPuzzle[];
       throw e;
     }
   }
 
-  async dailyPuzzle(scope: Scope, day: string): Promise<BizWordPuzzle> {
-    const { data, error } = await this.db.rpc('get_daily', { p_scope: scopeKey(scope), p_day: day });
+  async dailyPuzzle(gameType: GameType, scope: Scope, day: string): Promise<AnyPuzzle> {
+    const { data, error } = await this.db.rpc('get_daily', { p_scope: scopeKey(scope), p_day: day, p_game: gameType });
     fail(error);
     return toPuzzle(data as PuzzleRow);
   }
@@ -245,7 +245,7 @@ export class SupabaseBackend implements Backend {
     const { data, error } = await this.db.rpc('submit_result', {
       p_puzzle_id: input.puzzleId,
       p_mode: input.mode,
-      p_guesses: input.words,
+      p_guesses: input.moves,
       p_hints_used: input.hintsUsed,
       p_duration_ms: Math.max(0, Math.round(input.durationMs)),
       p_day: input.dayKey ?? null,
@@ -273,18 +273,16 @@ export class SupabaseBackend implements Backend {
     return rows.map(toResult);
   }
 
-  async dailyResult(day: string, gameType: string): Promise<GameResult | null> {
+  async dailyResults(day: string): Promise<GameResult[]> {
     const id = await this.userId();
     const { data, error } = await this.db
       .from('game_results')
       .select('*')
       .eq('user_id', id)
       .eq('mode', 'daily')
-      .eq('day_key', day)
-      .eq('game_type', gameType)
-      .maybeSingle<ResultRow>();
+      .eq('day_key', day);
     fail(error);
-    return data ? toResult(data) : null;
+    return ((data ?? []) as ResultRow[]).map(toResult);
   }
 
   async playedPuzzleIds(gameType: string): Promise<Set<string>> {
@@ -317,8 +315,9 @@ export class SupabaseBackend implements Backend {
   }
 
   readonly online: OnlineDuels = {
-    create: (mode, scope, filter) =>
+    create: (gameType, mode, scope, filter) =>
       this.match('create_match', {
+        p_game: gameType,
         p_mode: mode,
         p_scope: scopeKey(scope),
         p_length: filter.length ?? null,
@@ -329,7 +328,7 @@ export class SupabaseBackend implements Backend {
     join: (code) => this.match('join_match', { p_code: code }),
     start: (id) => this.match('start_match', { p_match: id }),
     get: (id) => this.match('get_match', { p_match: id }),
-    submit: (id, words, hintsUsed) => this.match('submit_match_result', { p_match: id, p_guesses: words, p_hints_used: hintsUsed }),
+    submit: (id, moves, hintsUsed) => this.match('submit_match_result', { p_match: id, p_guesses: moves, p_hints_used: hintsUsed }),
     leave: async (id) => {
       const { error } = await this.db.rpc('leave_match', { p_match: id });
       fail(error);

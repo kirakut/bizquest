@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Reports } from './Reports';
 import { ContentForm, REGION_OPTIONS } from './ContentForm';
-import { allRows, db, message, problems, toRow, unwrap, type Candidate, type Content, type FeedRun } from './db';
+import { GAMES, allRows, db, message, problems, toRow, unwrap, type Candidate, type Content, type FeedRun } from './db';
 
 /** Drafts from the weekly feed, waiting for a yes or no. */
 export function Review({ onCount }: { onCount: (n: number) => void }) {
@@ -79,11 +79,12 @@ function DraftCard({ draft, onDone }: { draft: Candidate; onDone: () => void }) 
 
   return (
     <article className="card">
+      <h2>{GAMES.find((g) => g.id === draft.game_type)?.name}</h2>
       {draft.news_note ? <p className="news"><strong>In the news:</strong> {draft.news_note}</p> : null}
       <ContentForm value={value} onChange={setValue} />
       {error ? <p className="error" role="alert">{error}</p> : null}
       <div className="actions">
-        <button disabled={busy || blocked} onClick={() => review(true)}>Approve {value.payload.answer}</button>
+        <button disabled={busy || blocked} onClick={() => review(true)}>Approve {value.game_type === 'quiz' ? 'question' : value.payload.answer}</button>
         <button className="ghost" disabled={busy} onClick={() => review(false)}>Reject</button>
         {source ? <a href={source} target="_blank" rel="noreferrer noopener">Open source ({new URL(source).hostname})</a> : <span className="muted">No source given</span>}
       </div>
