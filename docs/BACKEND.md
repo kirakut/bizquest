@@ -94,15 +94,15 @@ insert into public.admins (user_id) select id from auth.users where email = 'you
 
    | Where | Name | Value (from the Supabase dashboard) |
    | --- | --- | --- |
-   | Variables | `SUPABASE_URL` | Project URL |
-   | Variables | `SUPABASE_PUBLISHABLE_KEY` | Settings > API Keys > Publishable key |
+   | Variables (or Secrets) | `SUPABASE_URL` | Project URL |
+   | Variables (or Secrets) | `SUPABASE_PUBLISHABLE_KEY` | Settings > API Keys > Publishable key |
    | Secrets | `SUPABASE_SECRET_KEY` | Settings > API Keys > Secret key |
-   | Secrets | `SUPABASE_DB_URL` | Connect > Session pooler, with your password filled in |
+   | Secrets | `SUPABASE_DB_URL` | Connect > Session pooler, with your password filled in. If the password has symbols, percent-encode them (`@` becomes `%40`) |
    | Secrets | `ANTHROPIC_API_KEY` | From https://platform.claude.com. Leave out to run without AI drafts |
 
    Paste secrets only there, never into a chat or a file.
 4. **Actions > Update the cloud database > Run workflow** creates the tables and loads
-   the starter puzzles. Run it again after merging a change to `supabase/migrations`.
+   the starter puzzles. After that it runs by itself when a database change is merged.
 5. **Actions > Android APK > Run workflow** builds an app that uses the cloud.
    Accounts made in the earlier phone-only app don't carry over.
 6. **Actions > Weekly content feed > Run workflow** tries the feed without waiting for Monday.
