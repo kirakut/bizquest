@@ -18,6 +18,8 @@ import type { SupabaseBackend } from '../src/services/supabase/supabaseBackend';
 const URL_ = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? '';
 const SECRET = process.env.SUPABASE_SECRET_KEY ?? '';
+/** The local Supabase's fake inbox (Mailpit). */
+const MAIL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
 const DB = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 if (!KEY || !SECRET) throw new Error('Set SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY (printed by: npx supabase status)');
 if (!/127\.0\.0\.1|localhost/.test(URL_)) throw new Error('These tests write data. Use a local Supabase only.');
@@ -69,6 +71,27 @@ describe('accounts', () => {
     const other = await phone();
     expect(await other.signIn(email, 'puzzles123')).toMatchObject({ username: expect.stringMatching(/^player_\d{8}$/), region: 'AU', phone: '' });
     expect((await other.updateProfile({ username: `dash_${run}` })).username).toBe(`dash_${run}`);
+  });
+  it('resets a forgotten password from the emailed link', async () => {
+    const email = `fay_${run}@example.com`;
+    const forgetful = await phone();
+    await forgetful.signUp(account('fay'));
+    await forgetful.signOut();
+    await forgetful.passwordReset.request(email);
+    const link = await vi.waitFor(async () => {
+      const found = (await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json()) as { messages: { ID: string }[] };
+      const mail = (await (await fetch(`${MAIL}/api/v1/message/${found.messages[0]!.ID}`)).json()) as { HTML: string };
+      return mail.HTML.match(/href="([^"]+)"/)![1]!.replaceAll('&amp;', '&');
+    }, { timeout: 10_000, interval: 300 });
+    const target = new URL((await fetch(link, { redirect: 'manual' })).headers.get('location')!);
+    expect(`${target.protocol}//${target.host}`).toBe('bizquest://reset-password'); // opens the app
+    const code = target.searchParams.get('code')!;
+    await expect(ben.passwordReset.finish('not-a-code', 'newpuzzle456')).rejects.toThrow('This link has expired');
+    await expect(forgetful.passwordReset.finish(code, 'short')).rejects.toThrow('Use at least 8 characters');
+    expect((await forgetful.passwordReset.finish(code, 'newpuzzle456')).username).toBe(`fay_${run}`);
+    const other = await phone();
+    await expect(other.signIn(email, 'puzzles123')).rejects.toThrow('Email or password is wrong');
+    expect((await other.signIn(email, 'newpuzzle456')).username).toBe(`fay_${run}`);
   });
   it('explains what went wrong', async () => {
     const other = await phone();

@@ -99,6 +99,13 @@ export interface OnlineDuels {
   leave(matchId: string): Promise<void>;
 }
 
+/** Forgotten passwords: an emailed link opens the app on the phone that asked for it. */
+export interface PasswordReset {
+  request(email: string): Promise<void>;
+  /** `code` comes from the link. Signs the player in. */
+  finish(code: string, newPassword: string): Promise<UserProfile>;
+}
+
 export interface Backend {
   readonly name: string;
   currentUser(): Promise<UserProfile | null>;
@@ -118,6 +125,8 @@ export interface Backend {
   leaderboard(scope: LeaderboardScope, limit?: number): Promise<LeaderboardEntry[]>;
   /** Null when this backend can't connect players on different phones. */
   readonly online: OnlineDuels | null;
+  /** Null when this backend can't send email. */
+  readonly passwordReset: PasswordReset | null;
 }
 
 export class BackendError extends Error {}

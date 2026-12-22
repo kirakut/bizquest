@@ -8,6 +8,8 @@ interface SessionValue {
   loading: boolean;
   signIn(email: string, password: string): Promise<void>;
   signUp(input: SignUpInput): Promise<void>;
+  /** Sets a new password from an emailed reset link, and signs in. */
+  finishReset(code: string, newPassword: string): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(patch: Partial<Pick<UserProfile, 'username' | 'region' | 'phone'>>): Promise<void>;
 }
@@ -33,6 +35,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
   const signIn = useCallback(async (email: string, password: string) => enter(await backend.signIn(email, password)), [enter]);
   const signUp = useCallback(async (input: SignUpInput) => enter(await backend.signUp(input)), [enter]);
+  const finishReset = useCallback(
+    async (code: string, newPassword: string) => {
+      if (backend.passwordReset) await enter(await backend.passwordReset.finish(code, newPassword));
+    },
+    [enter],
+  );
   const signOut = useCallback(async () => {
     await backend.signOut();
     setUser(null);
@@ -43,8 +51,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut, updateProfile }),
-    [user, loading, signIn, signUp, signOut, updateProfile],
+    () => ({ user, loading, signIn, signUp, finishReset, signOut, updateProfile }),
+    [user, loading, signIn, signUp, finishReset, signOut, updateProfile],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

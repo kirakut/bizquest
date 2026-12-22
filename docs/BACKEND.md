@@ -98,6 +98,9 @@ made-up username and Australia as their home country, and can change both in Pro
 2. In **Authentication > Sign In / Providers > Email**, turn off **Confirm email** while
    testing. Supabase's built-in email sender only allows a few messages an hour.
    Before launch, connect an email service and turn it back on.
+   In **Authentication > URL Configuration > Redirect URLs**, add `bizquest://reset-password`
+   so the "Forgot password?" email opens the app. The built-in sender only reaches people
+   on your Supabase team, so other players can't reset by email until step 2's email service.
 3. In this GitHub repository, open **Settings > Secrets and variables > Actions**:
 
    | Where | Name | Value (from the Supabase dashboard) |

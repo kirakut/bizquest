@@ -114,7 +114,7 @@ real signing key (see `apps/mobile/eas.json`).
 
 Local and test builds show **Test build shortcuts** on the sign-in screen: one tap
 makes a new player, and earlier ones on that phone are a tap away after you sign
-out. You can also give yourself the free guest games again. UAT and production
+out. When the free guest games run out, a button gives you more. UAT and production
 builds never show these (`testTools` in `apps/mobile/src/config/env.ts`).
 
 These are real accounts in the test database, named `tester_` and six digits. To

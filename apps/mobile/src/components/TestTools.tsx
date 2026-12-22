@@ -3,13 +3,12 @@ import { View } from 'react-native';
 import type { RegionCode } from '@bizquest/game-engine';
 
 import { space } from '../config/theme';
-import { resetGuest } from '../services/guest';
 import { forgetTestPlayer, newTestPlayer, rememberTestPlayer, testPlayers, type TestPlayer } from '../services/testPlayers';
 import { useSession } from '../state/session';
 import { Body, Button, Card, Chip, ErrorText, Title } from './ui';
 
 /** Shortcuts on the sign-in screen of test builds. */
-export function TestTools({ region, onGuestReset }: { region: RegionCode; onGuestReset: () => void }) {
+export function TestTools({ region }: { region: RegionCode }) {
   const { signIn, signUp } = useSession();
   const [players, setPlayers] = useState<TestPlayer[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,7 +73,6 @@ export function TestTools({ region, onGuestReset }: { region: RegionCode; onGues
           </View>
         </>
       ) : null}
-      <Button label="Reset the free guest games" kind="ghost" onPress={() => run(async () => { await resetGuest(); onGuestReset(); })} />
       <ErrorText>{error}</ErrorText>
     </Card>
   );
