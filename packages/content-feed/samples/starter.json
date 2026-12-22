@@ -1,0 +1,278 @@
+{
+  "IN": [
+    {
+      "answer": "TITAN",
+      "hints": [
+        "Watches and jewellery",
+        "Owns the Tanishq brand",
+        "Shares its name with a giant of Greek myth"
+      ],
+      "fact": "Titan began in 1984 as a joint venture between the Tata Group and an industrial development body owned by the state of Tamil Nadu.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Titan_Company",
+      "news_note": null
+    },
+    {
+      "answer": "DABUR",
+      "hints": [
+        "Household health products",
+        "Ayurveda, honey and juices",
+        "Founded by a Kolkata doctor"
+      ],
+      "fact": "The name joins “Daktar” (doctor) and “Burman”, after S. K. Burman, the doctor who started the company in 1884.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Dabur",
+      "news_note": null
+    },
+    {
+      "answer": "PAYTM",
+      "hints": [
+        "Digital payments",
+        "QR codes at the corner shop",
+        "A short form of a phrase about phones"
+      ],
+      "fact": "The name is short for “Pay Through Mobile”. It started in 2010 as a way to top up prepaid phones.",
+      "category": "companies",
+      "sector": "Technology",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Paytm",
+      "news_note": null
+    },
+    {
+      "answer": "FLIPKART",
+      "hints": [
+        "Online shopping",
+        "Based in Bengaluru",
+        "Known for the Big Billion Days sale"
+      ],
+      "fact": "Two former Amazon employees started it in 2007, selling only books at first.",
+      "category": "companies",
+      "sector": "Retail",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Flipkart",
+      "news_note": null
+    }
+  ],
+  "AU": [
+    {
+      "answer": "COCHLEAR",
+      "hints": [
+        "Medical devices",
+        "Helps people hear",
+        "Named after part of the inner ear"
+      ],
+      "fact": "The company grew out of research by Professor Graeme Clark at the University of Melbourne, whose team implanted its first multi-channel bionic ear in 1978.",
+      "category": "companies",
+      "sector": "Healthcare",
+      "difficulty": "hard",
+      "source_url": "https://en.wikipedia.org/wiki/Cochlear_Limited",
+      "news_note": null
+    },
+    {
+      "answer": "ARNOTTS",
+      "hints": [
+        "Found in the biscuit aisle",
+        "The logo is a parrot",
+        "Makes Tim Tams"
+      ],
+      "fact": "It began as a bakery in Newcastle, New South Wales, opened by Scottish migrant William Arnott in 1865.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Arnott%27s_Group",
+      "news_note": null
+    },
+    {
+      "answer": "VEGEMITE",
+      "hints": [
+        "On toast, thinly",
+        "Dark, salty and spreadable",
+        "Made from yeast"
+      ],
+      "fact": "It was developed in the early 1920s by food chemist Cyril Callister as a way to use yeast left over from brewing beer.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Vegemite",
+      "news_note": null
+    },
+    {
+      "answer": "SUPER",
+      "hints": [
+        "Comes out of every pay",
+        "You can’t normally touch it until you retire",
+        "Short name for Australia’s retirement savings"
+      ],
+      "fact": "Employers have had to pay into workers’ retirement accounts since 1992, which built one of the largest pools of pension savings in the world.",
+      "category": "markets",
+      "sector": "Finance",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Superannuation_in_Australia",
+      "news_note": null
+    }
+  ],
+  "US": [
+    {
+      "answer": "COSTCO",
+      "hints": [
+        "Bring your membership card",
+        "Everything comes in bulk",
+        "Its own brand is Kirkland"
+      ],
+      "fact": "Its hot dog and soda combo has cost $1.50 since the mid-1980s.",
+      "category": "companies",
+      "sector": "Retail",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Costco",
+      "news_note": null
+    },
+    {
+      "answer": "INTEL",
+      "hints": [
+        "Inside a great many PCs",
+        "Makes processors",
+        "Based in Santa Clara, California"
+      ],
+      "fact": "The name comes from “integrated electronics”. Robert Noyce and Gordon Moore founded the company in 1968.",
+      "category": "companies",
+      "sector": "Technology",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Intel",
+      "news_note": null
+    },
+    {
+      "answer": "PFIZER",
+      "hints": [
+        "Medicines",
+        "The first letter is silent",
+        "Based in New York"
+      ],
+      "fact": "Two cousins from Germany founded it in Brooklyn in 1849. Their first product was a treatment for intestinal worms, made to taste of almond toffee.",
+      "category": "companies",
+      "sector": "Healthcare",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Pfizer",
+      "news_note": null
+    },
+    {
+      "answer": "TESLA",
+      "hints": [
+        "Electric cars",
+        "Named after an inventor",
+        "Models S, 3, X and Y"
+      ],
+      "fact": "Martin Eberhard and Marc Tarpenning founded the company in 2003. Elon Musk joined as an investor the following year.",
+      "category": "companies",
+      "sector": "Automotive",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+      "news_note": null
+    }
+  ],
+  "GB": [
+    {
+      "answer": "GREGGS",
+      "hints": [
+        "On nearly every high street",
+        "Bakery chain",
+        "Famous for sausage rolls"
+      ],
+      "fact": "It began in 1939, when John Gregg delivered eggs and yeast by bicycle around Newcastle upon Tyne.",
+      "category": "companies",
+      "sector": "Retail",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Greggs",
+      "news_note": null
+    },
+    {
+      "answer": "OCADO",
+      "hints": [
+        "Groceries without a shop",
+        "Robots pack the orders",
+        "The name hints at a green fruit"
+      ],
+      "fact": "The name was made up to sound like “avocado”, to suggest fresh fruit. Three former bankers founded the company in 2000.",
+      "category": "companies",
+      "sector": "Retail",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Ocado",
+      "news_note": null
+    },
+    {
+      "answer": "CADBURY",
+      "hints": [
+        "Purple wrappers",
+        "Chocolate",
+        "Started in Birmingham"
+      ],
+      "fact": "The Quaker family behind it built a whole village, Bournville, to give its factory workers good homes and green space.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Cadbury",
+      "news_note": null
+    },
+    {
+      "answer": "BURBERRY",
+      "hints": [
+        "Luxury fashion",
+        "Trench coats",
+        "A famous checked lining"
+      ],
+      "fact": "Founder Thomas Burberry invented gabardine in 1879, a breathable cloth that keeps out the rain.",
+      "category": "companies",
+      "sector": "Consumer",
+      "difficulty": "medium",
+      "source_url": "https://en.wikipedia.org/wiki/Burberry",
+      "news_note": null
+    }
+  ],
+  "GLOBAL": [
+    {
+      "answer": "PATENT",
+      "hints": [
+        "Granted by a government",
+        "Protects an invention",
+        "Stops others copying for a time"
+      ],
+      "fact": "In most countries it lasts up to 20 years from the filing date. In return, the inventor has to publish how the invention works.",
+      "category": "ideas",
+      "sector": "General",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Patent",
+      "news_note": null
+    },
+    {
+      "answer": "MONOPOLY",
+      "hints": [
+        "No competition",
+        "One seller, many buyers",
+        "Also a board game"
+      ],
+      "fact": "The mirror image, a market with only one buyer, is called a monopsony.",
+      "category": "ideas",
+      "sector": "General",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Monopoly",
+      "news_note": null
+    },
+    {
+      "answer": "BITCOIN",
+      "hints": [
+        "No bank behind it",
+        "Mined, but not from the ground",
+        "Runs on a blockchain"
+      ],
+      "fact": "Its software limits the total supply to 21 million coins.",
+      "category": "markets",
+      "sector": "Finance",
+      "difficulty": "easy",
+      "source_url": "https://en.wikipedia.org/wiki/Bitcoin",
+      "news_note": null
+    }
+  ]
+}

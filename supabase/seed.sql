@@ -69,5 +69,4 @@ insert into public.puzzles (id, game_type, category, regions, sector, difficulty
   ('bw-gb-006', 'bizword', 'companies', array['GB'], 'Telecom', 'medium', 'It carried the UK’s first mobile phone call on 1 January 1985.', '{"answer":"VODAFONE","hints":["Mobile network","Based in Newbury, Berkshire"],"maxGuesses":6}'::jsonb),
   ('bw-gb-007', 'bizword', 'companies', array['GB'], 'Consumer', 'medium', 'It was formed in 1929 when British soap maker Lever Brothers merged with the Dutch Margarine Unie.', '{"answer":"UNILEVER","hints":["Consumer goods","Owns Dove and Lipton"],"maxGuesses":6}'::jsonb),
   ('bw-gb-008', 'bizword', 'companies', array['GB'], 'Finance', 'hard', 'The world’s first cash machine opened at one of its branches in Enfield, London, in 1967.', '{"answer":"BARCLAYS","hints":["High street bank","Blue eagle logo"],"maxGuesses":6}'::jsonb)
-on conflict (id) do update set category = excluded.category, regions = excluded.regions, sector = excluded.sector,
-  difficulty = excluded.difficulty, fact = excluded.fact, payload = excluded.payload;
+on conflict do nothing; -- edits made in the admin page win

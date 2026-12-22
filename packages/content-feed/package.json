@@ -1,0 +1,22 @@
+{
+  "name": "@bizquest/content-feed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Weekly job: drafts candidate puzzles per region into the review queue and schedules daily puzzles ahead.",
+  "scripts": {
+    "feed": "tsx src/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "@bizquest/game-engine": "*",
+    "@supabase/supabase-js": "^2.120.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

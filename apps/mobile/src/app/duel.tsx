@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
-  BIZWORD_PUZZLES,
   MAX_PLAYERS,
   cancelMatch,
   createMatch,
@@ -12,6 +11,7 @@ import {
   startMatch,
   submitTurn,
   validateUsername,
+  type BizWordPuzzle,
   type Match,
   type MatchMode,
 } from '@bizquest/game-engine';
@@ -21,18 +21,20 @@ import { GamePicker, PuzzleFilters, ScopeRow } from '../components/Pickers';
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Title } from '../components/ui';
 import { colors, space } from '../config/theme';
 import { backend } from '../services';
+import { usePuzzles } from '../state/content';
 import { usePrefs } from '../state/prefs';
 import { useUser } from '../state/session';
 
 /**
  * Pass-and-play duel: everyone solves the same puzzle on one phone, in turn.
- * Uses the shared match rules from the game engine, which the online
- * multiplayer version will run on the server.
+ * Uses the shared match rules from the game engine. Duels between phones are in
+ * duel-online.tsx.
  */
 type Phase = 'setup' | 'handoff' | 'playing' | 'over';
 
 export default function DuelScreen() {
   const user = useUser();
+  const puzzles = usePuzzles();
   const { scope, filter, setFilter } = usePrefs();
   const [names, setNames] = useState<string[]>([user.username, '']);
   const [mode, setMode] = useState<MatchMode>('compete');
@@ -40,18 +42,16 @@ export default function DuelScreen() {
   const [match, setMatch] = useState<Match | null>(null);
   const [phase, setPhase] = useState<Phase>('setup');
   const [error, setError] = useState<string | null>(null);
-  const [puzzleId, setPuzzleId] = useState<string | null>(null);
+  const [puzzle, setPuzzle] = useState<BizWordPuzzle | null>(null);
   /** Who is holding the phone right now. Stays set after their turn so they can read the fact card. */
   const [activeId, setActiveId] = useState<string | null>(null);
-
-  const puzzle = BIZWORD_PUZZLES.find((p) => p.id === puzzleId) ?? null;
 
   function start() {
     const cleaned = names.map((n) => n.trim());
     const bad = cleaned.map((n) => validateUsername(n)).find(Boolean);
     if (bad) return setError(`Player names: ${bad}`);
     if (new Set(cleaned.map((n) => n.toLowerCase())).size !== cleaned.length) return setError('Each player needs a different name');
-    const p = practicePuzzle(BIZWORD_PUZZLES, scope, filter, new Set()).puzzle;
+    const p = practicePuzzle(puzzles, scope, filter, new Set()).puzzle;
     const m = createMatch({
       id: `local-${Date.now()}`,
       gameType,
@@ -61,7 +61,7 @@ export default function DuelScreen() {
       now: Date.now(),
     });
     setError(null);
-    setPuzzleId(p.id);
+    setPuzzle(p);
     setMatch(startMatch(m));
     setPhase('handoff');
   }
@@ -76,7 +76,7 @@ export default function DuelScreen() {
             puzzleId: match.puzzleId,
             mode: 'duel',
             won: state.status === 'won',
-            guesses: state.guesses.length,
+            words: state.guesses.map((g) => g.word),
             hintsUsed: state.hintsUsed,
             points: score.total,
             durationMs: (state.finishedAt ?? Date.now()) - state.startedAt,
@@ -97,6 +97,12 @@ export default function DuelScreen() {
   if (phase === 'setup') {
     return (
       <Screen>
+        {backend.online ? (
+          <Card style={{ backgroundColor: colors.navy, borderColor: colors.navy }}>
+            <Text style={styles.online}>Friend on another phone?</Text>
+            <Button kind="secondary" label="Duel online" onPress={() => router.replace('/duel-online')} />
+          </Card>
+        ) : null}
         <Card>
           <Title>Game</Title>
           <GamePicker value={gameType} onChange={setGameType} onUnavailable={(name) => setError(`${name} is coming soon`)} />
@@ -217,6 +223,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   handoff: { fontSize: 16, color: colors.muted },
   handoffName: { fontSize: 32, fontWeight: '900', color: colors.navy, marginVertical: space(2) },
+  online: { color: colors.white, fontSize: 16, fontWeight: '700' },
   turn: { textAlign: 'center', fontWeight: '800', fontSize: 16, color: colors.navy },
   resultRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space(1) },
   resultName: { fontSize: 16, fontWeight: '600', color: colors.text },

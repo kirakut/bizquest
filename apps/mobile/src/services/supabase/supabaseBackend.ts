@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { dayKey, validateEmail, validatePassword, validatePhone, validateUsername, type RegionCode } from '@bizquest/game-engine';
+import { dayKey, scopeKey, validateEmail, validatePassword, validatePhone, validateUsername, type BizWordPuzzle, type MatchMode, type RegionCode, type Scope } from '@bizquest/game-engine';
 
 import { computeStats } from '../stats';
 import {
@@ -10,13 +10,18 @@ import {
   type GameResultInput,
   type LeaderboardEntry,
   type LeaderboardScope,
+  type OnlineDuels,
+  type OnlineMatch,
   type PlayerStats,
   type SignUpInput,
   type UserProfile,
 } from '../types';
 
 /**
- * Cloud backend for phase 1 onwards. Matches supabase/migrations/0001_init.sql.
+ * Cloud backend: accounts, puzzles, scores and online duels in Supabase.
+ * The database does the refereeing (see supabase/migrations): the app sends
+ * guesses and the server works out points, so a modified app can't invent them.
+ *
  * Point it at local Docker Supabase, or the test / UAT / prod projects, with
  * EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.
  */
@@ -62,8 +67,68 @@ function toResult(r: ResultRow): GameResult {
   };
 }
 
-function fail(error: { message: string } | null): void {
-  if (error) throw new BackendError(error.message);
+interface PuzzleRow {
+  id: string;
+  regions: RegionCode[];
+  category: BizWordPuzzle['category'];
+  sector: BizWordPuzzle['sector'];
+  difficulty: BizWordPuzzle['difficulty'];
+  fact: string;
+  payload: { answer: string; hints: string[]; maxGuesses?: number };
+}
+
+function toPuzzle(r: PuzzleRow): BizWordPuzzle {
+  return {
+    id: r.id,
+    gameType: 'bizword',
+    regions: r.regions,
+    category: r.category,
+    sector: r.sector,
+    difficulty: r.difficulty,
+    fact: r.fact,
+    answer: r.payload.answer,
+    hints: r.payload.hints,
+    maxGuesses: r.payload.maxGuesses,
+  };
+}
+
+interface MatchRow {
+  id: string;
+  code: string;
+  mode: MatchMode;
+  status: OnlineMatch['status'];
+  host_id: string;
+  puzzle: PuzzleRow | null;
+  players: OnlineMatch['players'];
+}
+
+function toMatch(r: MatchRow): OnlineMatch {
+  return { id: r.id, code: r.code, mode: r.mode, status: r.status, hostId: r.host_id, puzzle: r.puzzle && toPuzzle(r.puzzle), players: r.players };
+}
+
+const OFFLINE = 'Can\u2019t reach BizQuest. Check your internet connection and try again.';
+const PROFILE_CACHE = 'bq.v1.cloud.profile';
+const PUZZLE_CACHE = 'bq.v1.cloud.puzzles';
+/** Supabase returns at most 1000 rows per request. */
+const PAGE = 1000;
+
+type DbError = { message: string; code?: string } | null;
+
+/** supabase-js reports a lost connection as an error message, worded differently per platform. */
+function isOffline(error: NonNullable<DbError>): boolean {
+  return /network request failed|failed to fetch|fetch failed|load failed/i.test(error.message);
+}
+
+function fail(error: DbError): void {
+  if (!error) return;
+  throw new BackendError(isOffline(error) ? OFFLINE : error.message);
+}
+
+/** The username rules live in the database too, so a rejected name can surface from any profile write. */
+function failProfile(error: DbError): void {
+  if (error?.code === '23505') throw new BackendError('That username is taken');
+  if (error?.code === '23514') throw new BackendError('Please choose a different name');
+  fail(error);
 }
 
 export class SupabaseBackend implements Backend {
@@ -86,19 +151,32 @@ export class SupabaseBackend implements Backend {
   private async loadProfile(id: string, email: string): Promise<UserProfile> {
     const { data, error } = await this.db.from('profiles').select('id, username, region, phone').eq('id', id).single<ProfileRow>();
     fail(error);
-    return { id: data!.id, email, username: data!.username, region: data!.region, phone: data!.phone };
+    const profile: UserProfile = { id: data!.id, email, username: data!.username, region: data!.region, phone: data!.phone };
+    await AsyncStorage.setItem(PROFILE_CACHE, JSON.stringify(profile));
+    return profile;
   }
 
   async currentUser(): Promise<UserProfile | null> {
     const { data } = await this.db.auth.getSession();
     const user = data.session?.user;
-    return user ? this.loadProfile(user.id, user.email ?? '') : null;
+    if (!user) return null;
+    try {
+      return await this.loadProfile(user.id, user.email ?? '');
+    } catch (e) {
+      // Opening the app without a connection shouldn't look like being signed out.
+      const cached = JSON.parse((await AsyncStorage.getItem(PROFILE_CACHE)) ?? 'null') as UserProfile | null;
+      if (cached?.id === user.id) return cached;
+      throw e;
+    }
   }
 
   async signUp(input: SignUpInput): Promise<UserProfile> {
     const problem =
       validateEmail(input.email) ?? validatePassword(input.password) ?? validatePhone(input.phone) ?? validateUsername(input.username);
     if (problem) throw new BackendError(problem);
+    const free = await this.db.rpc('username_available', { p_name: input.username });
+    fail(free.error);
+    if (!free.data) throw new BackendError('That username is taken');
     // The handle_new_user trigger creates the profile row from this metadata.
     const { data, error } = await this.db.auth.signUp({
       email: input.email.trim().toLowerCase(),
@@ -112,49 +190,87 @@ export class SupabaseBackend implements Backend {
 
   async signIn(email: string, password: string): Promise<UserProfile> {
     const { data, error } = await this.db.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (error) throw new BackendError('Email or password is wrong');
+    if (error) throw new BackendError(error.code === 'invalid_credentials' ? 'Email or password is wrong' : isOffline(error) ? OFFLINE : error.message);
     return this.loadProfile(data.user.id, data.user.email ?? '');
   }
 
   async signOut(): Promise<void> {
-    await this.db.auth.signOut();
+    // 'local' signs out this phone only, and works without a connection.
+    await this.db.auth.signOut({ scope: 'local' });
+    await AsyncStorage.removeItem(PROFILE_CACHE);
   }
 
   async updateProfile(patch: Partial<Pick<UserProfile, 'username' | 'region' | 'phone'>>): Promise<UserProfile> {
     const id = await this.userId();
-    const { error } = await this.db.from('profiles').update(patch).eq('id', id);
-    fail(error);
+    const clean = { ...patch };
+    if (clean.username !== undefined) clean.username = clean.username.trim();
+    if (clean.phone !== undefined) clean.phone = clean.phone.replace(/[\s()-]/g, '');
+    const problem =
+      (clean.username !== undefined ? validateUsername(clean.username) : null) ?? (clean.phone !== undefined ? validatePhone(clean.phone) : null);
+    if (problem) throw new BackendError(problem);
+    const { error } = await this.db.from('profiles').update(clean).eq('id', id);
+    failProfile(error);
     const me = await this.currentUser();
     return me!;
   }
 
-  async recordResult(input: GameResultInput): Promise<GameResult> {
-    const user_id = await this.userId();
-    const { data, error } = await this.db
-      .from('game_results')
-      .insert({
-        user_id,
-        game_type: input.gameType,
-        puzzle_id: input.puzzleId,
-        mode: input.mode,
-        day_key: input.dayKey ?? null,
-        won: input.won,
-        guesses: input.guesses,
-        hints_used: input.hintsUsed,
-        points: input.points,
-        duration_ms: input.durationMs,
-      })
-      .select()
-      .single<ResultRow>();
+  async puzzles(): Promise<BizWordPuzzle[]> {
+    try {
+      const rows = await this.fetchAll<PuzzleRow>((from, to) =>
+        this.db
+          .from('puzzles')
+          .select('id, regions, category, sector, difficulty, fact, payload')
+          .eq('game_type', 'bizword')
+          .eq('active', true)
+          .order('id')
+          .range(from, to),
+      );
+      const puzzles = rows.map(toPuzzle);
+      await AsyncStorage.setItem(PUZZLE_CACHE, JSON.stringify(puzzles));
+      return puzzles;
+    } catch (e) {
+      const cached = await AsyncStorage.getItem(PUZZLE_CACHE);
+      if (cached) return JSON.parse(cached) as BizWordPuzzle[];
+      throw e;
+    }
+  }
+
+  async dailyPuzzle(scope: Scope, day: string): Promise<BizWordPuzzle> {
+    const { data, error } = await this.db.rpc('get_daily', { p_scope: scopeKey(scope), p_day: day });
     fail(error);
-    return toResult(data!);
+    return toPuzzle(data as PuzzleRow);
+  }
+
+  async recordResult(input: GameResultInput): Promise<GameResult> {
+    const { data, error } = await this.db.rpc('submit_result', {
+      p_puzzle_id: input.puzzleId,
+      p_mode: input.mode,
+      p_guesses: input.words,
+      p_hints_used: input.hintsUsed,
+      p_duration_ms: Math.max(0, Math.round(input.durationMs)),
+      p_day: input.dayKey ?? null,
+    });
+    fail(error);
+    return toResult(data as ResultRow);
+  }
+
+  private async fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: DbError }>): Promise<T[]> {
+    const all: T[] = [];
+    for (;;) {
+      const { data, error } = await page(all.length, all.length + PAGE - 1);
+      fail(error);
+      const rows = (data ?? []) as T[];
+      all.push(...rows);
+      if (rows.length < PAGE) return all;
+    }
   }
 
   private async myResults(): Promise<GameResult[]> {
     const id = await this.userId();
-    const { data, error } = await this.db.from('game_results').select('*').eq('user_id', id).returns<ResultRow[]>();
-    fail(error);
-    return (data ?? []).map(toResult);
+    const rows = await this.fetchAll<ResultRow>((from, to) =>
+      this.db.from('game_results').select('*').eq('user_id', id).order('created_at').order('id').range(from, to),
+    );
+    return rows.map(toResult);
   }
 
   async dailyResult(day: string, gameType: string): Promise<GameResult | null> {
@@ -193,4 +309,30 @@ export class SupabaseBackend implements Backend {
       points: Number(r.points),
     }));
   }
+
+  private async match(fn: string, args: Record<string, unknown>): Promise<OnlineMatch> {
+    const { data, error } = await this.db.rpc(fn, args);
+    fail(error);
+    return toMatch(data as MatchRow);
+  }
+
+  readonly online: OnlineDuels = {
+    create: (mode, scope, filter) =>
+      this.match('create_match', {
+        p_mode: mode,
+        p_scope: scopeKey(scope),
+        p_length: filter.length ?? null,
+        p_difficulty: filter.difficulty ?? null,
+        p_category: filter.category ?? null,
+        p_sector: filter.sector ?? null,
+      }),
+    join: (code) => this.match('join_match', { p_code: code }),
+    start: (id) => this.match('start_match', { p_match: id }),
+    get: (id) => this.match('get_match', { p_match: id }),
+    submit: (id, words, hintsUsed) => this.match('submit_match_result', { p_match: id, p_guesses: words, p_hints_used: hintsUsed }),
+    leave: async (id) => {
+      const { error } = await this.db.rpc('leave_match', { p_match: id });
+      fail(error);
+    },
+  };
 }

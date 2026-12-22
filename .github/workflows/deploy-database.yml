@@ -1,0 +1,42 @@
+name: Update the cloud database
+# Applies new migrations (and the starter puzzles, first time) to the Supabase
+# project. Runs when a database change is merged, or by hand from the Actions tab. Set-up: docs/BACKEND.md
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', 'supabase/seed.sql', '.github/workflows/deploy-database.yml']
+
+permissions:
+  contents: read
+
+concurrency: deploy-database
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Which settings are in place
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY SUPABASE_DB_URL ANTHROPIC_API_KEY; do
+            if [ -n "${!name}" ]; then echo "$name: set"; else echo "::warning::$name is missing"; fi
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Add the SUPABASE_DB_URL secret first (docs/BACKEND.md)"; exit 1; fi
+          npx supabase db push --db-url "$SUPABASE_DB_URL" --include-seed --yes

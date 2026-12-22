@@ -1,10 +1,9 @@
 import type { BizWordPuzzle } from '../games/bizword/bizword';
 
 /**
- * Starter puzzle bank for the prototype. It ships inside the app so the game
- * works offline and with no backend. In the cloud phases the same shape is
- * stored in the `puzzles` table (see supabase/migrations) and edited in the
- * admin tool, and this file becomes seed data.
+ * Starter puzzle bank. The on-device version plays from this file, and
+ * `npm run export-seed` turns it into the first content for a new database.
+ * After that, puzzles are added and edited in the admin page, not here.
  *
  * Rules (checked by `npm run validate-content`):
  * - answer is 5 to 8 letters, A-Z upper case

@@ -1,0 +1,4 @@
+{
+  "extends": "../game-engine/tsconfig.json",
+  "include": ["src", "test"]
+}

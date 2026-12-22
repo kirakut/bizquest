@@ -1,14 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { BIZWORD_PUZZLES, allScopes, countMatching, sameScope, scopeKey, scopeLabel, type Scope } from '@bizquest/game-engine';
+import { allScopes, countMatching, sameScope, scopeKey, scopeLabel, type Scope } from '@bizquest/game-engine';
 
 import { Body, Card, Screen } from '../components/ui';
 import { colors, radius, space } from '../config/theme';
+import { usePuzzles } from '../state/content';
 import { usePrefs } from '../state/prefs';
 
 /** Pick where puzzles come from: a country, a continent, a business region or the whole world. */
 export default function RegionScreen() {
   const { scope, setScope } = usePrefs();
+  const puzzles = usePuzzles();
 
   function pick(s: Scope) {
     setScope(s);
@@ -35,7 +37,7 @@ export default function RegionScreen() {
                 style={({ pressed }) => [styles.row, selected && styles.selected, pressed && { opacity: 0.8 }]}
               >
                 <Text style={[styles.name, selected && { color: colors.white }]}>{scopeLabel(s)}</Text>
-                <Text style={[styles.count, selected && { color: colors.gold }]}>{countMatching(BIZWORD_PUZZLES, s, {})} puzzles</Text>
+                <Text style={[styles.count, selected && { color: colors.gold }]}>{countMatching(puzzles, s, {})} puzzles</Text>
               </Pressable>
             );
           })}
