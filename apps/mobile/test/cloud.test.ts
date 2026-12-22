@@ -61,6 +61,15 @@ describe('accounts', () => {
     expect(await other.currentUser()).toBeNull();
     expect(await asha.currentUser()).not.toBeNull();
   });
+  it('accepts an account added in the Supabase dashboard', async () => {
+    const admin = createClient(URL_, SECRET, { auth: { persistSession: false } });
+    const email = `dash_${run}@example.com`;
+    const { error } = await admin.auth.admin.createUser({ email, password: 'puzzles123', email_confirm: true });
+    expect(error).toBeNull();
+    const other = await phone();
+    expect(await other.signIn(email, 'puzzles123')).toMatchObject({ username: expect.stringMatching(/^player_\d{8}$/), region: 'AU', phone: '' });
+    expect((await other.updateProfile({ username: `dash_${run}` })).username).toBe(`dash_${run}`);
+  });
   it('explains what went wrong', async () => {
     const other = await phone();
     await expect(other.signIn(`asha_${run}@example.com`, 'wrong1234')).rejects.toThrow('Email or password is wrong');

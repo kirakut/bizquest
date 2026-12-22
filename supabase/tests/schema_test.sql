@@ -182,4 +182,15 @@ begin
 end $$;
 reset role;
 
+-- An account added in the Supabase dashboard has no username, region or phone, and still works.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000d1', 'dash1@example.com', '{"email_verified":true}'),
+  ('00000000-0000-0000-0000-0000000000d2', 'dash2@example.com', null);
+do $$ begin
+  if (select count(distinct username) from public.profiles
+      where id::text like '%0000d_' and username::text ~ '^player_[0-9]{8}$' and region = 'AU' and phone is null) <> 2 then
+    raise exception 'dashboard accounts did not get a working profile';
+  end if;
+end $$;
+
 select 'ALL SCHEMA CHECKS PASSED' as result;

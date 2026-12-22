@@ -39,7 +39,7 @@ export default function ProfileScreen() {
         <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <ErrorText>{error}</ErrorText>
         {saved ? <Body muted>Saved.</Body> : null}
-        <Button label="Save" onPress={() => save({ username, phone })} />
+        <Button label="Save" onPress={() => save(phone || user.phone ? { username, phone } : { username })} />
       </Card>
       <Card>
         <Title>Home country</Title>

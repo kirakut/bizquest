@@ -30,7 +30,8 @@ interface ProfileRow {
   id: string;
   username: string;
   region: RegionCode;
-  phone: string;
+  /** Missing for accounts added in the Supabase dashboard. */
+  phone: string | null;
 }
 
 interface ResultRow {
@@ -151,7 +152,7 @@ export class SupabaseBackend implements Backend {
   private async loadProfile(id: string, email: string): Promise<UserProfile> {
     const { data, error } = await this.db.from('profiles').select('id, username, region, phone').eq('id', id).single<ProfileRow>();
     fail(error);
-    const profile: UserProfile = { id: data!.id, email, username: data!.username, region: data!.region, phone: data!.phone };
+    const profile: UserProfile = { id: data!.id, email, username: data!.username, region: data!.region, phone: data!.phone ?? '' };
     await AsyncStorage.setItem(PROFILE_CACHE, JSON.stringify(profile));
     return profile;
   }
