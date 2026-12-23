@@ -45,3 +45,5 @@ th { font-size: 13px; color: var(--muted); border-top: 0; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 input[type='color'] { width: 56px; height: 40px; padding: 4px; }
 td select { max-width: 360px; }
+.logo { width: 120px; height: 120px; padding: 12px; background: #dfe5ee; border-radius: 12px; }
+.password { min-width: 220px; }

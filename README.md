@@ -19,7 +19,7 @@ Supabase backend with shared accounts, leaderboards and online duels. See
 | Region of interest | Puzzles from a country, a continent, a business region (Asia-Pacific, Americas, EMEA) or the whole world; shown on Home, the setup screen, Duel and Profile | More countries: one line each in `geography/scope.ts` |
 | BizWord | Daily puzzle for your region of interest (changes at your midnight), practice rounds, 11 to 14 hints per puzzle (3 points each), fact card, scoring. 69 puzzles. Admin page and weekly drafts per region with Supabase. | More puzzles every week |
 | Business Quiz | One question, four options, one try, 50:50 hint. 49 questions. | |
-| Logo Guess | Name the company from its brand colours and clues that describe the logo. 37 companies. Real logos are never shown, because they are trademarks. | Licensed artwork, if wanted |
+| Logo Guess | Name the company from its logo, with three clues. 178 companies: at least 25 from each launch country plus world brands, and a choice to play only brands from your country, continent or business region. See [docs/LOGOS.md](docs/LOGOS.md) for sources and trademark notes. | Legal advice on logos before launch |
 | Grid Swap | Swap letters to fix six crossing words in 15 moves. 43 grids. | More grids: `npm --workspace packages/game-engine run generate-grids` |
 | Points | Points, streak, played/won | Weekly and monthly boards |
 | Leaderboard | Your country, continent, business region or the whole world (sample players marked "sample"). Live with Supabase. | Weekly and monthly boards |
@@ -81,7 +81,7 @@ npm run export-seed       # rebuild supabase/seed.sql from the puzzle bank
 With Supabase, use the admin page (`npm run admin`). For the phone-only version,
 edit the files in `packages/game-engine/src/content`, then run
 `npm run validate-content` and `npm run export-seed`. A BizWord puzzle needs an answer of 5 to 8 letters,
-one or more written hints (vague first; letter hints are added automatically),
+three written hints (where you meet it, a sentence with a gap, a plain description; each at least five words, and letter hints are added automatically),
 a fact, a category, a sector, a difficulty and regions (`GLOBAL` shows everywhere).
 
 ## Accounts, scores and online duels in the cloud

@@ -59,7 +59,11 @@ Start by searching for the main business news of the past two weeks${country ? `
 
 Each word needs:
 - answer: one word of 5 to 8 letters, A to Z only, in capitals. For a company, use the name people say (no spaces, digits or punctuation).
-- hints: 3 short clues, from vague to specific. No clue may contain the answer.
+- hints: exactly 3 clues, each a full sentence that gives a player something to work with. No clue may contain the answer. A bare topic such as "Marketing" or "Stock exchange" is useless, because nobody can tell what to do with it.
+  1. Where people meet it or why it matters, told in a playful or surprising way. Tricky, but fair: it should make sense once you know the answer. A second everyday meaning of the word is a good trick.
+  2. A natural sentence somebody might say, in quotation marks, with ____ where the answer goes.
+  3. A plain description that a player who knows the word will recognise.
+  For example, for MARGIN: "Supermarkets live with a thin one, while luxury handbags enjoy a fat one." / "“We sell a lot, but our ____ is only 3%.”" / "The share of the selling price that a business keeps after costs."
 
 Each quiz question needs:
 - question: one clear sentence of at most 120 characters, with exactly one right answer that will still be right next year.

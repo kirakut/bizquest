@@ -24,6 +24,7 @@ interface StoredPrefs {
   difficulty?: PuzzleFilter['difficulty'];
   category?: PuzzleFilter['category'];
   sector?: PuzzleFilter['sector'];
+  localOnly?: boolean;
 }
 
 const PrefsContext = createContext<PrefsValue | null>(null);
@@ -40,7 +41,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         const stored: StoredPrefs = raw ? JSON.parse(raw) : {};
         setPrefs({
           scope: parseScopeKey(stored.scope) ?? home,
-          filter: { length: stored.length, difficulty: stored.difficulty, category: stored.category, sector: stored.sector },
+          filter: { length: stored.length, difficulty: stored.difficulty, category: stored.category, sector: stored.sector, localOnly: stored.localOnly },
         });
       })
       .catch(() => undefined);

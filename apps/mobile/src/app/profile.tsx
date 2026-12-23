@@ -41,6 +41,7 @@ export default function ProfileScreen() {
         {saved ? <Body muted>Saved.</Body> : null}
         <Button label="Save" onPress={() => save(phone || user.phone ? { username, phone } : { username })} />
       </Card>
+      {backend.passwordReset ? <ChangePassword /> : null}
       <Card>
         <Title>Home country</Title>
         <Body muted>Sets your leaderboard and when your daily puzzle changes (your midnight).</Body>
@@ -59,6 +60,46 @@ export default function ProfileScreen() {
       <Body muted>
         Environment: {env.appEnv} · Data: {backend.name}
       </Body>
+      <Body muted>
+        Logos belong to their owners, who aren&apos;t connected with BizQuest. Drawings from Simple Icons (CC0) and Arcticons (CC BY-SA 4.0, recoloured).
+      </Body>
     </Screen>
+  );
+}
+
+/** For players who were given a temporary password, or just want a new one. */
+function ChangePassword() {
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setError(null);
+    setSaved(false);
+    setBusy(true);
+    try {
+      await backend.passwordReset?.change(password);
+      setPassword('');
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Title>Password</Title>
+      <Field label="New password" value={password} onChangeText={setPassword} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} placeholder="At least 8 letters and numbers" />
+      <View style={{ flexDirection: 'row' }}>
+        <Chip label={show ? 'Hide password' : 'Show password'} selected={show} onPress={() => setShow((v) => !v)} />
+      </View>
+      <ErrorText>{error}</ErrorText>
+      {saved ? <Body muted>Password changed.</Body> : null}
+      <Button label="Change password" onPress={save} busy={busy} disabled={!password} />
+    </Card>
   );
 }

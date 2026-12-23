@@ -1,9 +1,35 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { CLUE_PENALTY, LOGO_TRIES, cluesShown, logoGuess, shuffled, type LogoPuzzle } from '@bizquest/game-engine';
+import Svg, { Path } from 'react-native-svg';
+import { CLUE_PENALTY, LOGO_TRIES, cluesShown, logoGuess, shuffled, type LogoArt, type LogoPuzzle } from '@bizquest/game-engine';
 
 import { colors, radius, space } from '../config/theme';
 import { HintRow, OptionButton, PuzzleMeta, ResultCard, useRound, type BoardProps, type OptionMark } from './boardKit';
 import { Body, Card } from './ui';
+
+const LOGO_SIZE = 168;
+
+/** Yellow and other pale logos disappear on white, so they get a dark background. */
+function isPale(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 180;
+}
+
+function Logo({ art }: { art: LogoArt }) {
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel="The company's logo" style={[styles.logo, isPale(art.color) && { backgroundColor: colors.navy }]}>
+      <Svg width={LOGO_SIZE} height={LOGO_SIZE} viewBox={`0 0 ${art.size} ${art.size}`}>
+        <Path
+          d={art.d}
+          fill={art.line ? 'none' : art.color}
+          stroke={art.line ? art.color : 'none'}
+          strokeWidth={art.size / 30}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  );
+}
 
 export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>) {
   const { state, playing, move, takeHint, score } = useRound(logoGuess, puzzle, onFinished);
@@ -20,11 +46,15 @@ export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>
       <PuzzleMeta puzzle={puzzle} first={playing ? `${left} ${left === 1 ? 'try' : 'tries'} left` : undefined} />
       <Card>
         <Text accessibilityRole="header" style={styles.ask}>Whose logo is this?</Text>
-        <View style={styles.swatches} accessibilityLabel="The brand's colours">
-          {puzzle.colors.map((c) => (
-            <View key={c} style={[styles.swatch, { backgroundColor: c }]} />
-          ))}
-        </View>
+        {puzzle.logo ? (
+          <Logo art={puzzle.logo} />
+        ) : (
+          <View style={styles.swatches} accessibilityLabel="The brand's colours">
+            {puzzle.colors.map((c) => (
+              <View key={c} style={[styles.swatch, { backgroundColor: c }]} />
+            ))}
+          </View>
+        )}
         {puzzle.clues.slice(0, shown).map((c, i) => (
           <View key={c} style={styles.clue}>
             <Text style={styles.clueNumber}>{i + 1}</Text>
@@ -48,6 +78,7 @@ export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>
 
 const styles = StyleSheet.create({
   ask: { fontSize: 20, fontWeight: '800', color: colors.text },
+  logo: { alignItems: 'center', paddingVertical: space(5), borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginVertical: space(2) },
   swatches: { flexDirection: 'row', height: 72, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: space(2) },
   swatch: { flex: 1 },
   clue: { flexDirection: 'row', gap: space(2), alignItems: 'baseline' },

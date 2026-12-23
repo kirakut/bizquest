@@ -93,6 +93,34 @@ describe('accounts', () => {
     await expect(other.signIn(email, 'puzzles123')).rejects.toThrow('Email or password is wrong');
     expect((await other.signIn(email, 'newpuzzle456')).username).toBe(`fay_${run}`);
   });
+  it('lets an admin verify an email and set a password, and nobody else', async () => {
+    const service = createClient(URL_, SECRET, { auth: { persistSession: false } });
+    const email = `gus_${run}@example.com`;
+    expect((await service.auth.admin.createUser({ email, password: 'forgotten1', email_confirm: false })).error).toBeNull();
+    const gus = await phone();
+    await expect(gus.signIn(email, 'forgotten1')).rejects.toThrow();
+
+    const admin = createClient(URL_, KEY, { auth: { persistSession: false } });
+    const { data } = await admin.auth.signInWithPassword({ email: `ben_${run}@example.com`, password: 'puzzles123' });
+    expect((await admin.rpc('admin_set_password', { p_email: email, p_password: 'hacked1234' })).error?.message).toBe('Admins only');
+    expect((await admin.rpc('admin_find_players', { p_search: '' })).error?.message).toBe('Admins only');
+    await sql.query('insert into public.admins (user_id) values ($1)', [data.user!.id]);
+    expect((await admin.rpc('admin_set_password', { p_email: email, p_password: 'temporary1' })).data).toMatch(/isn't verified/);
+    expect((await admin.rpc('admin_confirm_email', { p_email: email })).error).toBeNull();
+    expect((await admin.rpc('admin_find_players', { p_search: email })).data).toMatchObject([{ email, email_verified: true }]);
+    await sql.query('delete from public.admins where user_id = $1', [data.user!.id]);
+
+    await gus.signIn(email, 'temporary1');
+    await expect(gus.passwordReset.change('short')).rejects.toThrow('Use at least 8 characters');
+    await gus.passwordReset.change('myownpass1');
+    const other = await phone();
+    await expect(other.signIn(email, 'temporary1')).rejects.toThrow('Email or password is wrong');
+    await other.signIn(email, 'myownpass1');
+
+    // The same thing as a script in the SQL editor.
+    await sql.query('select public.admin_set_password($1, $2)', [email, 'fromscript1']);
+    await other.signIn(email, 'fromscript1');
+  });
   it('explains what went wrong', async () => {
     const other = await phone();
     await expect(other.signIn(`asha_${run}@example.com`, 'wrong1234')).rejects.toThrow('Email or password is wrong');

@@ -9,7 +9,7 @@ import { draftPuzzles, prompt, type Ask, type Draft, type QuizDraft, type WordDr
 const URL_OK = 'https://example.com/a';
 const NONE = { words: [], questions: [] };
 const draft = (over: Partial<WordDraft> = {}): WordDraft => ({
-  answer: 'ZEBRA', hints: ['Stripes', 'Barcodes', 'A label printer brand'], fact: 'A fact.', category: 'companies', sector: 'Technology',
+  answer: 'ZEBRA', hints: ['It has stripes, and so do its best customers', 'We print our barcodes on a ____', 'An American maker of label printers'], fact: 'A fact.', category: 'companies', sector: 'Technology',
   difficulty: 'medium', source_url: URL_OK, news_note: null, ...over,
 });
 const question = (over: Partial<QuizDraft> = {}): QuizDraft => ({
@@ -25,7 +25,8 @@ describe('checkDrafts', () => {
   });
   it('drops drafts a reviewer should not see', () => {
     expect(why(draft({ answer: 'JP MORGAN' }))).toMatch(/A-Z/);
-    expect(why(draft({ hints: ['A zebra crossing'] }))).toMatch(/gives away/);
+    expect(why(draft({ hints: ['You can meet a zebra crossing here'] }))).toMatch(/gives away/);
+    expect(why(draft({ hints: ['Marketing'] }))).toMatch(/too short to help/);
     expect(why(draft({ fact: ' ' }))).toMatch(/fact/);
     expect(why(draft(), ['zebra'])).toBe('already used');
     expect(why(draft({ source_url: 'https://made-up.example' }))).toMatch(/source/);

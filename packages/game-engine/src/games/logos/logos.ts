@@ -1,10 +1,19 @@
 import type { GamePlugin, GameStateBase, PuzzleBase } from '../../types';
 
 /**
- * Logo Guess: name the company from its brand colours and a description of its
- * logo. The real artwork is never shown, because logos are trademarks.
- * Three tries; each wrong pick (or a hint) reveals the next clue.
+ * Logo Guess: name the company from its logo. The first clue says what it
+ * does. Three tries; each wrong pick (or a hint) reveals the next clue.
  */
+export interface LogoArt {
+  /** The drawing is this many units wide and high. */
+  size: number;
+  /** SVG path data. */
+  d: string;
+  color: string;
+  /** Drawn as an outline instead of a filled shape. */
+  line?: boolean;
+}
+
 export interface LogoPuzzle extends PuzzleBase {
   gameType: 'logos';
   answer: string;
@@ -12,6 +21,8 @@ export interface LogoPuzzle extends PuzzleBase {
   options: string[];
   /** Two to four brand colours as #RRGGBB. */
   colors: string[];
+  /** The logo. Without one the game falls back to showing the colours. */
+  logo?: LogoArt;
   /** Exactly three, vague first. */
   clues: string[];
 }
@@ -34,7 +45,7 @@ export function cluesShown(state: LogoState): number {
 export const logoGuess: GamePlugin<LogoPuzzle, LogoState, LogoMove> = {
   id: 'logos',
   displayName: 'Logo Guess',
-  description: 'Name the company from its colours and logo clues.',
+  description: 'Name the company from its logo.',
   start: (p, now) => ({ puzzleId: p.id, gameType: 'logos', status: 'playing', hintsUsed: 0, startedAt: now, picks: [] }),
   applyMove(state, p, move, now) {
     if (state.status !== 'playing') return { ok: false, error: 'This round is over' };
@@ -68,6 +79,9 @@ export const logoGuess: GamePlugin<LogoPuzzle, LogoState, LogoMove> = {
     if (p.colors.length < 2 || p.colors.length > 4 || p.colors.some((c) => !/^#[0-9A-Fa-f]{6}$/.test(c))) errors.push(`${p.id}: needs 2 to 4 colours like #1A2B3C`);
     if (p.clues.length !== 3 || p.clues.some((c) => !c.trim())) errors.push(`${p.id}: needs exactly three clues`);
     if (p.clues.some((c) => c.toLowerCase().includes(p.answer.toLowerCase()))) errors.push(`${p.id}: a clue gives away the answer`);
+    if (p.logo && (!/^#[0-9A-Fa-f]{6}$/.test(p.logo.color) || !(p.logo.size > 0) || !/^[MmZzLlHhVvCcSsQqTtAaEe0-9\s,.+-]+$/.test(p.logo.d))) {
+      errors.push(`${p.id}: the logo drawing isn’t valid`);
+    }
     if (!p.fact.trim()) errors.push(`${p.id}: needs a fact`);
     if (p.regions.length === 0) errors.push(`${p.id}: needs at least one region`);
     return errors;

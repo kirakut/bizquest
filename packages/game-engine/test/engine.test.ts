@@ -3,6 +3,9 @@ import {
   BIZWORD_PUZZLES,
   GRID_PUZZLES,
   LOGO_PUZZLES,
+  type Scope,
+  countryScope,
+  isLocal,
   QUIZ_QUESTIONS,
   cluesShown,
   fiftyFifty,
@@ -43,7 +46,7 @@ import {
 
 const puzzle: BizWordPuzzle = {
   id: 't-1', gameType: 'bizword', category: 'markets', answer: 'ASSET', regions: ['GLOBAL'], sector: 'Finance',
-  difficulty: 'easy', hints: ['Balance sheet', 'Owned value'], fact: 'A fact.',
+  difficulty: 'easy', hints: ['It sits on a balance sheet', 'Something of value that you own'], fact: 'A fact.',
 };
 
 describe('evaluateGuess', () => {
@@ -115,6 +118,10 @@ describe('BizWord plugin', () => {
     // ASSET: letters 2 and 3 revealed, letter 4 (E) stays hidden.
     expect(hints).toContain('Letter 3 is S');
     expect(hints.some((h) => h.startsWith('Letter 4'))).toBe(false);
+  });
+
+  it('refuses hints that only name a topic', () => {
+    expect(bizWord.validatePuzzle({ ...puzzle, hints: ['Marketing'] }).join()).toMatch(/too short to help/);
   });
 
   it('runs out of hints gracefully', () => {
@@ -357,4 +364,26 @@ describe('Grid Swap', () => {
 it('word length only narrows BizWord', () => {
   expect(countMatching(QUIZ_QUESTIONS, WORLD, { length: 5 })).toBe(countMatching(QUIZ_QUESTIONS, WORLD, {}));
   expect(countMatching(BIZWORD_PUZZLES, WORLD, { length: 5 })).toBeLessThan(countMatching(BIZWORD_PUZZLES, WORLD, {}));
+});
+
+describe('brands from the region only', () => {
+  const local = (scope: Scope) => LOGO_PUZZLES.filter((p) => isLocal(p, scope));
+  const names = (scope: Scope) => local(scope).map((p) => p.answer);
+
+  it('keeps a country to its own brands', () => {
+    expect(names(countryScope('AU'))).toContain('Bunnings');
+    expect(names(countryScope('AU'))).not.toContain('Toyota');
+    expect(countMatching(LOGO_PUZZLES, countryScope('AU'), { localOnly: true })).toBe(local(countryScope('AU')).length);
+  });
+  it('adds brands from the rest of a continent or business region', () => {
+    expect(names({ kind: 'continent', code: 'EUROPE' })).toEqual(expect.arrayContaining(['Barclays', 'Audi']));
+    expect(names({ kind: 'continent', code: 'ASIA' })).toEqual(expect.arrayContaining(['Airtel', 'Toyota']));
+    expect(names({ kind: 'bizregion', code: 'APAC' })).toEqual(expect.arrayContaining(['Airtel', 'Toyota', 'Bunnings']));
+    expect(names({ kind: 'continent', code: 'OCEANIA' })).not.toContain('Toyota');
+  });
+  it('has a picture for every starter, and refuses a broken one', () => {
+    expect(LOGO_PUZZLES.every((p) => p.logo)).toBe(true);
+    const p = LOGO_PUZZLES[0]!;
+    expect(logoGuess.validatePuzzle({ ...p, logo: { ...p.logo!, d: 'M0 0"/><script>' } }).join()).toMatch(/drawing/);
+  });
 });
