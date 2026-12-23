@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { CLUE_PENALTY, LOGO_TRIES, cluesShown, logoGuess, shuffled, type LogoArt, type LogoPuzzle } from '@bizquest/game-engine';
 
@@ -7,6 +7,8 @@ import { HintRow, OptionButton, PuzzleMeta, ResultCard, useRound, type BoardProp
 import { Body, Card } from './ui';
 
 const LOGO_SIZE = 168;
+/** Where a company can ask for its logo to be removed. Swap for a support address before launch. */
+const LOGO_CONTACT = 'https://github.com/kirakut/bizquest/issues';
 
 /** Yellow and other pale logos disappear on white, so they get a dark background. */
 function isPale(hex: string): boolean {
@@ -50,7 +52,8 @@ export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>
           <View>
             <Logo art={puzzle.logo} />
             <Text style={styles.notice}>
-              Logos are trademarks of their owners, shown only to identify the company in this quiz. BizQuest isn&apos;t affiliated with or endorsed by them. Please don&apos;t copy or reuse them.
+              Logos are trademarks of their owners, shown only to identify the company in this quiz. BizQuest isn&apos;t affiliated with or endorsed by them. Please don&apos;t copy or reuse them. Is it your logo and you&apos;d like it removed?{' '}
+              <Text accessibilityRole="link" style={styles.link} onPress={() => Linking.openURL(LOGO_CONTACT).catch(() => undefined)}>Contact us</Text> and we&apos;ll delete the puzzle.
             </Text>
           </View>
         ) : (
@@ -85,6 +88,7 @@ const styles = StyleSheet.create({
   ask: { fontSize: 20, fontWeight: '800', color: colors.text },
   logo: { alignItems: 'center', paddingVertical: space(5), borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginVertical: space(2) },
   notice: { fontSize: 11, lineHeight: 15, color: colors.muted, marginBottom: space(2) },
+  link: { color: colors.navy, fontWeight: '700', textDecorationLine: 'underline' },
   swatches: { flexDirection: 'row', height: 72, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: space(2) },
   swatch: { flex: 1 },
   clue: { flexDirection: 'row', gap: space(2), alignItems: 'baseline' },

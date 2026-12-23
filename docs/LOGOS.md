@@ -17,7 +17,8 @@ Each starter puzzle in `packages/game-engine/src/content/logo-puzzles.ts` has a 
 The drawings' licences don't cover the trademarks. Every logo belongs to its company, and BizQuest
 isn't connected with any of them. Showing a logo so that people can name the company is common in
 quiz games, and the game shows a trademark notice under each logo. The notice makes the purpose clear,
-but it isn't permission, so an owner can still object. Get legal advice before the public launch. To take one
+but it isn't permission, so an owner can still object. It also
+tells owners how to ask for removal: `LOGO_CONTACT` in `apps/mobile/src/components/LogoBoard.tsx`. Get legal advice before the public launch. To take one
 down at once, open it in the admin page under **Puzzles** and retire it.
 
 ## Add a logo
