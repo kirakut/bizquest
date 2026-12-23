@@ -47,7 +47,12 @@ export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>
       <Card>
         <Text accessibilityRole="header" style={styles.ask}>Whose logo is this?</Text>
         {puzzle.logo ? (
-          <Logo art={puzzle.logo} />
+          <View>
+            <Logo art={puzzle.logo} />
+            <Text style={styles.notice}>
+              Logos are trademarks of their owners, shown only to identify the company in this quiz. BizQuest isn&apos;t affiliated with or endorsed by them. Please don&apos;t copy or reuse them.
+            </Text>
+          </View>
         ) : (
           <View style={styles.swatches} accessibilityLabel="The brand's colours">
             {puzzle.colors.map((c) => (
@@ -79,6 +84,7 @@ export function LogoBoard({ puzzle, onFinished, onQuit }: BoardProps<LogoPuzzle>
 const styles = StyleSheet.create({
   ask: { fontSize: 20, fontWeight: '800', color: colors.text },
   logo: { alignItems: 'center', paddingVertical: space(5), borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginVertical: space(2) },
+  notice: { fontSize: 11, lineHeight: 15, color: colors.muted, marginBottom: space(2) },
   swatches: { flexDirection: 'row', height: 72, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, marginVertical: space(2) },
   swatch: { flex: 1 },
   clue: { flexDirection: 'row', gap: space(2), alignItems: 'baseline' },
