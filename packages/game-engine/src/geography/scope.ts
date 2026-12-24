@@ -69,6 +69,13 @@ export function countriesInScope(scope: Scope): CountryCode[] {
   }
 }
 
+/** Whole continents in a scope. A single country is only part of one, so it has none. */
+export function continentsInScope(scope: Scope): ContinentCode[] {
+  if (scope.kind === 'country') return [];
+  const countries = countriesInScope(scope);
+  return CONTINENTS.map((c) => c.code).filter((code) => COUNTRIES.some((c) => c.continent === code && countries.includes(c.code)));
+}
+
 export function scopeLabel(scope: Scope): string {
   switch (scope.kind) {
     case 'country': {

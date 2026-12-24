@@ -1,4 +1,4 @@
-import type { GamePlugin, GameStateBase, PuzzleBase, ScoreBreakdown } from '../../types';
+import type { GamePlugin, GameStateBase, PuzzleBase, ScoreBreakdown, Sector } from '../../types';
 
 /**
  * BizWord: guess a 5 to 8 letter business word in a fixed number of tries.
@@ -86,11 +86,27 @@ export function keyboardMarks(guesses: EvaluatedGuess[]): Record<string, LetterM
   return result;
 }
 
+/** A written hint shorter than this ("Marketing", "Stock exchange") names a topic but gives nothing to work with. */
+export const MIN_HINT_WORDS = 5;
+
 const REGION_NAMES: Record<string, string> = {
   IN: 'India',
   AU: 'Australia',
   US: 'the United States',
   GB: 'the United Kingdom',
+};
+
+const SECTOR_NAMES: Record<Exclude<Sector, 'General'>, string> = {
+  Technology: 'technology',
+  Finance: 'banking and finance',
+  Retail: 'shops and online stores',
+  Energy: 'energy, such as oil, gas and power',
+  Automotive: 'cars and other vehicles',
+  Telecom: 'phones and mobile networks',
+  Consumer: 'goods and food that people buy every day',
+  Media: 'media and entertainment',
+  Industrials: 'factories, transport and trade',
+  Healthcare: 'health and medicine',
 };
 
 /**
@@ -107,8 +123,8 @@ export function allHints(p: BizWordPuzzle): string[] {
   const places = p.regions.filter((r) => r !== 'GLOBAL').map((r) => REGION_NAMES[r] ?? r);
   const hints = [
     ...p.hints,
-    p.category === 'companies' ? 'It is a company or brand name' : 'It is a business word, not a company name',
-    `Sector: ${p.sector}`,
+    p.category === 'companies' ? 'It is the name of a company or brand' : 'It is a business word, not the name of a company',
+    p.sector === 'General' ? 'You could hear it in any kind of business' : `${p.category === 'companies' ? 'It does business in' : 'You hear it most in'} ${SECTOR_NAMES[p.sector]}`,
     places.length ? `Best known in ${places.join(' and ')}` : 'Used by businesses worldwide',
     `It has ${vowels} vowel${vowels === 1 ? '' : 's'} (A, E, I, O, U)`,
     repeats ? 'At least one letter appears more than once' : 'No letter appears twice',
@@ -199,6 +215,9 @@ export const bizWord: GamePlugin<BizWordPuzzle, BizWordState, BizWordMove> = {
     if (p.hints.length < 1) errors.push(`${p.id}: needs at least one hint`);
     if (p.hints.some((h) => h.toUpperCase().includes(p.answer))) {
       errors.push(`${p.id}: a hint gives away the answer`);
+    }
+    for (const h of p.hints) {
+      if (h.trim().split(/\s+/).length < MIN_HINT_WORDS) errors.push(`${p.id}: the hint “${h}” is too short to help. Write at least ${MIN_HINT_WORDS} words`);
     }
     if (allHints(p).length < MIN_HINTS) errors.push(`${p.id}: fewer than ${MIN_HINTS} hints`);
     if (!p.fact.trim()) errors.push(`${p.id}: needs a fact`);

@@ -1,5 +1,8 @@
 /* Checks every puzzle in the bank. Run: npm run validate-content */
-import { GAME_TYPES, PUZZLE_BANK, REGIONS, getGame, puzzlesForRegion, puzzleKey } from '../src/index';
+import { GAME_TYPES, PUZZLE_BANK, REGIONS, countryScope, getGame, isLocal, puzzlesForRegion, puzzleKey, type CountryCode } from '../src/index';
+
+/** Every launch country needs a good number of its own logos, not only the world-famous ones. */
+const MIN_LOCAL_LOGOS = 25;
 
 const errors: string[] = [];
 const ids = new Set<string>();
@@ -14,7 +17,9 @@ for (const p of PUZZLE_BANK) {
 }
 for (const r of REGIONS) {
   const mine = puzzlesForRegion(PUZZLE_BANK, r.code);
-  console.log(`${r.code}: ${GAME_TYPES.map((g) => `${mine.filter((p) => p.gameType === g).length} ${g}`).join(', ')}`);
+  const local = mine.filter((p) => p.gameType === 'logos' && isLocal(p, countryScope(r.code as CountryCode))).length;
+  if (local < MIN_LOCAL_LOGOS) errors.push(`${r.code}: only ${local} logos of its own, needs ${MIN_LOCAL_LOGOS}`);
+  console.log(`${r.code} (${local} logos of its own): ${GAME_TYPES.map((g) => `${mine.filter((p) => p.gameType === g).length} ${g}`).join(', ')}`);
 }
 if (errors.length) {
   console.error(errors.join('\n'));

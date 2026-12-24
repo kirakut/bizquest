@@ -2,13 +2,14 @@ import type { Session } from '@supabase/supabase-js';
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { Players } from './Players';
 import { Puzzles } from './Puzzles';
 import { Review } from './Review';
 import { Schedule } from './Schedule';
 import { appEnv, configured, db, message, unwrap } from './db';
 import './style.css';
 
-type Tab = 'review' | 'puzzles' | 'schedule';
+type Tab = 'review' | 'puzzles' | 'schedule' | 'players';
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -52,6 +53,7 @@ function App() {
     ['review', `Review${pending ? ` (${pending})` : ''}`],
     ['puzzles', 'Puzzles'],
     ['schedule', 'Daily puzzles'],
+    ['players', 'Players'],
   ];
   return (
     <>
@@ -64,7 +66,7 @@ function App() {
         <button className="out" onClick={() => db.auth.signOut({ scope: 'local' })}>Sign out</button>
       </nav>
       <main>
-        {tab === 'review' ? <Review onCount={setPending} /> : tab === 'puzzles' ? <Puzzles /> : <Schedule />}
+        {tab === 'review' ? <Review onCount={setPending} /> : tab === 'puzzles' ? <Puzzles /> : tab === 'schedule' ? <Schedule /> : <Players />}
       </main>
     </>
   );

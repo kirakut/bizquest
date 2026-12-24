@@ -169,6 +169,7 @@ begin
     ('quiz', '{"question":"what does b2b stand for? ","options":["A","B","C","D"],"answer":"A"}'), -- already live
     ('logos', '{"options":["A","B","C","D","E","F"],"answer":"A","colors":["red","#FFFFFF"],"clues":["x","y","z"]}'),
     ('logos', '{"options":["Acme","B","C","D","E","F"],"answer":"Acme","colors":["#000000","#FFFFFF"],"clues":["x","y","not acme"]}'),
+    ('logos', '{"options":["Acme","B","C","D","E","F"],"answer":"Acme","colors":["#000000","#FFFFFF"],"clues":["x","y","z"],"logo":{"size":24,"color":"#000000","d":"M0 0\"/><script>"}}'),
     ('gridswap', '{"words":["ASSET","AUDIT","BRAND","YIELD","INDEX","HEDGE"],"start":"ABCDEF.G.HIJKLMN.O.PQRSTU"}'),
     ('chess', '{}')
   ) v(game, payload) loop
@@ -191,6 +192,35 @@ do $$ begin
       where id::text like '%0000d_' and username::text ~ '^player_[0-9]{8}$' and region = 'AU' and phone is null) <> 2 then
     raise exception 'dashboard accounts did not get a working profile';
   end if;
+end $$;
+
+-- Helping a player who can't sign in: admins and the SQL editor may, players and visitors may not.
+insert into auth.sessions (user_id) values ('00000000-0000-0000-0000-0000000000d2');
+do $$ declare
+  who text; note text;
+begin
+  perform set_config('request.jwt.claim.sub', '', false); -- the SQL editor
+  note := public.admin_set_password(' DASH2@example.com ', 'puzzles123');
+  assert note like '%isn''t verified%', 'says the email still needs verifying';
+  assert (select encrypted_password = extensions.crypt('puzzles123', encrypted_password) from auth.users where email = 'dash2@example.com'), 'password works';
+  assert not exists (select 1 from auth.sessions where user_id = '00000000-0000-0000-0000-0000000000d2'), 'signed out everywhere';
+  perform public.admin_confirm_email('dash2@example.com');
+  assert (select email_verified from public.admin_find_players('DASH2')), 'verified';
+  begin perform public.admin_set_password('dash2@example.com', 'short1'); raise exception 'ACCEPTED a weak password';
+  exception when raise_exception then if sqlerrm like 'ACCEPTED%' then raise; end if; end;
+  begin perform public.admin_confirm_email('nobody@example.com'); raise exception 'ACCEPTED an unknown email';
+  exception when raise_exception then if sqlerrm like 'ACCEPTED%' then raise; end if; end;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false); -- an ordinary player
+  foreach who in array array['anon', 'authenticated'] loop
+    execute format('set local role %I', who);
+    begin perform public.admin_set_password('dash2@example.com', 'hacked1234'); raise exception 'ACCEPTED % setting a password', who;
+    exception when insufficient_privilege then null; end;
+    begin perform public.admin_find_players(''); raise exception 'ACCEPTED % listing players', who;
+    exception when insufficient_privilege then null; end;
+    reset role;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', false);
 end $$;
 
 select 'ALL SCHEMA CHECKS PASSED' as result;

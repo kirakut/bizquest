@@ -39,7 +39,7 @@ jobs:
         # Says what looks wrong without ever printing a password or key: logs of a public repository are public.
         run: |
           python3 - <<'PY'
-          import os, re, subprocess, urllib.error, urllib.request
+          import json, os, re, subprocess, urllib.error, urllib.request
           env = os.environ
           problems = []
           bad = lambda name, why: problems.append(f"{name}: {why}")
@@ -113,6 +113,27 @@ jobs:
           if ref:
               key_works("SUPABASE_PUBLISHABLE_KEY", "/auth/v1/settings", env["PUBLISHABLE_TAB"])
               key_works("SUPABASE_SECRET_KEY", "/rest/v1/", "Secrets")
+
+          # Sign-in settings that only the Supabase dashboard can change. Worth a warning, not a failure.
+          class Stay(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *_):
+                  return None
+          if ref and not problems:
+              ask = lambda path: urllib.request.Request(f"https://{ref}.supabase.co/auth/v1{path}", headers={"apikey": env["SUPABASE_PUBLISHABLE_KEY"], "User-Agent": "settings-check"})
+              with urllib.request.urlopen(ask("/settings"), timeout=20) as r:
+                  print("Confirm email is", "off" if json.load(r).get("mailer_autoconfirm") else "on")
+              try:
+                  # A made-up code is refused, but the refusal goes to the app only if its link is on the list.
+                  urllib.request.build_opener(Stay).open(ask("/verify?token=settings-check&type=recovery&redirect_to=bizquest://reset-password"), timeout=20)
+                  goes_to = ""
+              except urllib.error.HTTPError as e:
+                  goes_to = e.headers.get("Location") or ""
+              if goes_to.startswith("bizquest://"):
+                  print("Password reset emails open the app")
+              else:
+                  print("::warning::Password reset emails don't open the app. Add bizquest://reset-password under Authentication > URL Configuration > Redirect URLs")
+              counts = "select count(*), count(*) filter (where email_confirmed_at is null), count(*) filter (where recovery_sent_at is not null) from auth.users"
+              print("Accounts | email not confirmed | sent a reset email:", subprocess.run(["psql", db, "-qAtc", counts], capture_output=True, text=True).stdout.strip())
 
           for p in problems:
               print(f"::error::{p}")

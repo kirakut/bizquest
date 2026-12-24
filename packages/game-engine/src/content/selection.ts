@@ -1,5 +1,5 @@
 import type { Category, Difficulty, PuzzleBase, RegionCode, Sector } from '../types';
-import { countriesInScope, countryScope, scopeKey, type Scope } from '../geography/scope';
+import { continentsInScope, countriesInScope, countryScope, scopeKey, type Scope } from '../geography/scope';
 
 /** Puzzles for a region of interest: puzzles tagged with any country in it, plus the global ones. */
 export function puzzlesForScope<T extends PuzzleBase>(all: T[], scope: Scope): T[] {
@@ -67,6 +67,15 @@ export interface PuzzleFilter {
   difficulty?: Difficulty;
   category?: Category;
   sector?: Sector;
+  /** Leave out world-famous brands and terms, and play only what comes from the region of interest. */
+  localOnly?: boolean;
+}
+
+/** From the region itself: tagged with one of its countries, or a brand whose home continent is in it. */
+export function isLocal(p: PuzzleBase, scope: Scope): boolean {
+  if (scope.kind === 'world') return true;
+  const countries = new Set<RegionCode>(countriesInScope(scope));
+  return p.regions.some((r) => countries.has(r)) || (p.home !== undefined && continentsInScope(scope).includes(p.home));
 }
 
 /** Word length only means something in BizWord; other games ignore that choice. */
@@ -74,12 +83,13 @@ function lengthMatches(p: PuzzleBase, length: number | undefined): boolean {
   return length === undefined || p.gameType !== 'bizword' || (p as PuzzleBase & { answer: string }).answer.length === length;
 }
 
-export function matchesFilter(p: PuzzleBase, f: PuzzleFilter): boolean {
+export function matchesFilter(p: PuzzleBase, f: PuzzleFilter, scope: Scope): boolean {
   return (
     lengthMatches(p, f.length) &&
     (f.difficulty === undefined || p.difficulty === f.difficulty) &&
     (f.category === undefined || p.category === f.category) &&
-    (f.sector === undefined || p.sector === f.sector)
+    (f.sector === undefined || p.sector === f.sector) &&
+    (!f.localOnly || isLocal(p, scope))
   );
 }
 
@@ -93,7 +103,7 @@ export interface PracticePick<T> {
  * A practice puzzle in the region of interest that matches the chosen length
  * difficulty, category and sector, preferring ones not played yet.
  * If none match, drops choices one at a time (difficulty, sector, length,
- * category) until something matches, and says so.
+ * category, local only) until something matches, and says so.
  */
 export function practicePuzzle<T extends PuzzleBase>(
   all: T[],
@@ -105,12 +115,12 @@ export function practicePuzzle<T extends PuzzleBase>(
   const pool = puzzlesForScope(all, scope);
   const attempts: PuzzleFilter[] = [filter];
   let relaxed: PuzzleFilter = { ...filter };
-  for (const key of ['difficulty', 'sector', 'length', 'category'] as const) {
+  for (const key of ['difficulty', 'sector', 'length', 'category', 'localOnly'] as const) {
     relaxed = { ...relaxed, [key]: undefined };
     attempts.push(relaxed);
   }
   for (let i = 0; i < attempts.length; i++) {
-    const matching = pool.filter((p) => matchesFilter(p, attempts[i]!));
+    const matching = pool.filter((p) => matchesFilter(p, attempts[i]!, scope));
     if (matching.length === 0) continue;
     const fresh = matching.filter((p) => !playedIds.has(p.id));
     const from = fresh.length > 0 ? fresh : matching;
@@ -121,5 +131,5 @@ export function practicePuzzle<T extends PuzzleBase>(
 
 /** How many puzzles match, for showing "12 puzzles" next to the choices. */
 export function countMatching<T extends PuzzleBase>(all: T[], scope: Scope, filter: PuzzleFilter): number {
-  return puzzlesForScope(all, scope).filter((p) => matchesFilter(p, filter)).length;
+  return puzzlesForScope(all, scope).filter((p) => matchesFilter(p, filter, scope)).length;
 }

@@ -201,7 +201,19 @@ export class SupabaseBackend implements Backend {
   /** The link's code works once, so a retry with a different password must not send it again. */
   private usedResetCode: string | null = null;
 
+  private async setPassword(newPassword: string) {
+    const result = await this.db.auth.updateUser({ password: newPassword });
+    // Choosing the password they already had is fine: it works either way.
+    if (result.error && result.error.code !== 'same_password') fail(result.error);
+    return result;
+  }
+
   readonly passwordReset: PasswordReset = {
+    change: async (newPassword) => {
+      const problem = validatePassword(newPassword);
+      if (problem) throw new BackendError(problem);
+      await this.setPassword(newPassword);
+    },
     request: async (email) => {
       const problem = validateEmail(email);
       if (problem) throw new BackendError(problem);
@@ -218,9 +230,7 @@ export class SupabaseBackend implements Backend {
         if (error) throw new BackendError(isOffline(error) ? OFFLINE : 'This link has expired or was opened on another phone. Ask for a new one.');
         this.usedResetCode = code;
       }
-      const { data, error } = await this.db.auth.updateUser({ password: newPassword });
-      // Choosing the password they already had is fine: it works either way.
-      if (error && error.code !== 'same_password') fail(error);
+      const { data } = await this.setPassword(newPassword);
       const user = data.user ?? (await this.db.auth.getSession()).data.session?.user;
       if (!user) throw new BackendError('Please sign in');
       return this.loadProfile(user.id, user.email ?? '');

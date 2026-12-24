@@ -55,9 +55,19 @@ export function PuzzleFilters({ game, scope, filter, onChange }: { game: GameTyp
   const puzzles = usePuzzles(game);
   const count = countMatching(puzzles, scope, filter);
   // Only offer sectors that have puzzles for the chosen topic and region.
-  const sectors = SECTORS.filter((sec) => countMatching(puzzles, scope, { category: filter.category, sector: sec }) > 0);
+  const sectors = SECTORS.filter((sec) => countMatching(puzzles, scope, { category: filter.category, sector: sec, localOnly: filter.localOnly }) > 0);
+  const place = scopeLabel(scope);
   return (
     <View style={{ gap: space(3) }}>
+      {scope.kind !== 'world' ? (
+        <View style={{ gap: space(2) }}>
+          <Text style={styles.heading}>{game === 'logos' ? 'Whose brands' : 'Where from'}</Text>
+          <View style={styles.wrap}>
+            <Chip label={`${place} + world-famous`} selected={!filter.localOnly} onPress={() => onChange({ ...filter, localOnly: undefined })} />
+            <Chip label={`Only ${place}`} selected={!!filter.localOnly} onPress={() => onChange({ ...filter, localOnly: true, sector: undefined })} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ gap: space(2) }}>
         <Text style={styles.heading}>Category</Text>
         <View style={styles.wrap}>

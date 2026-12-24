@@ -109,7 +109,7 @@ function GameFields({ value, onChange }: { value: Content; onChange: (patch: Par
             Answer
             <input className="answer" value={answer} maxLength={8} onChange={(e) => onChange({ answer: e.target.value.toUpperCase() })} />
           </label>
-          <Lines title="Hints, one per line, vague first" value={p.hints ?? []} rows={3} onChange={(hints) => onChange({ hints })} />
+          <Lines title="Hints, one per line, vague first. Write full sentences that point somewhere" value={p.hints ?? []} rows={3} onChange={(hints) => onChange({ hints })} />
           {automatic.length ? (
             <details>
               <summary>{automatic.length} more hints are added automatically</summary>
@@ -136,12 +136,25 @@ function GameFields({ value, onChange }: { value: Content; onChange: (patch: Par
     case 'logos':
       return (
         <>
+          {p.logo ? (
+            <svg className="logo" role="img" aria-label="Logo" viewBox={`0 0 ${p.logo.size} ${p.logo.size}`}>
+              <path
+                d={p.logo.d}
+                fill={p.logo.line ? 'none' : p.logo.color}
+                stroke={p.logo.line ? p.logo.color : 'none'}
+                strokeWidth={p.logo.size / 30}
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <p className="muted">No picture for this one, so players see the brand colours. docs/LOGOS.md shows how to add a picture.</p>
+          )}
           <label>
             Company
             <input value={answer} onChange={(e) => setAnswer(e.target.value)} />
           </label>
           <Lines title="Five other companies, one per line" value={wrong} rows={5} onChange={setWrong} />
-          <Lines title="Three clues about the logo, one per line, vague first" value={p.clues ?? []} rows={3} onChange={(clues) => onChange({ clues })} />
+          <Lines title="Three clues about the company, one per line, vague first" value={p.clues ?? []} rows={3} onChange={(clues) => onChange({ clues })} />
           <fieldset>
             <legend>Brand colours, 2 to 4</legend>
             {(p.colors ?? []).map((c, i) => (

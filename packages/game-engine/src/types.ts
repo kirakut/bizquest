@@ -7,6 +7,8 @@
  * only talks to this interface, so adding a game never touches the rest.
  */
 
+import type { ContinentCode } from './geography/scope';
+
 /** ISO 3166-1 alpha-2 codes for the launch markets, plus GLOBAL content. */
 export type RegionCode = 'IN' | 'AU' | 'US' | 'GB' | 'GLOBAL';
 
@@ -49,6 +51,8 @@ export interface PuzzleBase {
   difficulty: Difficulty;
   /** Shown after the round: the "learn something" fact card. */
   fact: string;
+  /** Where a brand comes from, for the “only from here” choice. Country tags are enough for the rest. */
+  home?: ContinentCode;
 }
 
 export type GameStatus = 'playing' | 'won' | 'lost' | 'abandoned';

@@ -104,6 +104,8 @@ export interface PasswordReset {
   request(email: string): Promise<void>;
   /** `code` comes from the link. Signs the player in. */
   finish(code: string, newPassword: string): Promise<UserProfile>;
+  /** For a player who is signed in. */
+  change(newPassword: string): Promise<void>;
 }
 
 export interface Backend {

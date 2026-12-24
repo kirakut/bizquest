@@ -1,4 +1,4 @@
-import { getGame, type GameType, type PuzzleBase } from '@bizquest/game-engine';
+import { getGame, type GameType, type LogoArt, type PuzzleBase } from '@bizquest/game-engine';
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -30,6 +30,7 @@ export interface Payload {
   options?: string[];
   colors?: string[];
   clues?: string[];
+  logo?: LogoArt;
   words?: string[];
   start?: string;
 }

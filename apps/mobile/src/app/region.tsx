@@ -11,6 +11,7 @@ import { usePrefs } from '../state/prefs';
 export default function RegionScreen() {
   const { scope, setScope } = usePrefs();
   const puzzles = usePuzzles();
+  const logos = usePuzzles('logos');
 
   function pick(s: Scope) {
     setScope(s);
@@ -21,7 +22,7 @@ export default function RegionScreen() {
     <Screen>
       <Body muted>
         Choose where your puzzles come from. Wider regions mix in companies and terms from more countries. Global business
-        words are always included.
+        words are included unless you choose “Only” your region when you set up a game.
       </Body>
       {allScopes().map((group) => (
         <Card key={group.title}>
@@ -37,7 +38,7 @@ export default function RegionScreen() {
                 style={({ pressed }) => [styles.row, selected && styles.selected, pressed && { opacity: 0.8 }]}
               >
                 <Text style={[styles.name, selected && { color: colors.white }]}>{scopeLabel(s)}</Text>
-                <Text style={[styles.count, selected && { color: colors.gold }]}>{countMatching(puzzles, s, {})} puzzles</Text>
+                <Text style={[styles.count, selected && { color: colors.gold }]}>{countMatching(puzzles, s, {})} puzzles · {countMatching(logos, s, { localOnly: true })} {s.kind === 'world' ? 'logos' : 'local logos'}</Text>
               </Pressable>
             );
           })}
@@ -51,8 +52,7 @@ export default function RegionScreen() {
 const styles = StyleSheet.create({
   group: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: colors.muted, textTransform: 'uppercase' },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    gap: space(1),
     paddingVertical: space(3),
     paddingHorizontal: space(3),
     borderRadius: radius.md,
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   selected: { backgroundColor: colors.navy, borderColor: colors.navy },
-  name: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.text },
+  name: { fontSize: 16, fontWeight: '600', color: colors.text },
   count: { fontSize: 13, color: colors.muted },
 });
